@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Billetterie Global Alliance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<script>/* QRCode.js (MIT) intégré : génération des QR codes 100 % locale, aucun service externe. */
+var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this.parsedData=[];for(var b=[],d=0,e=this.data.length;e>d;d++){var f=this.data.charCodeAt(d);f>65536?(b[0]=240|(1835008&f)>>>18,b[1]=128|(258048&f)>>>12,b[2]=128|(4032&f)>>>6,b[3]=128|63&f):f>2048?(b[0]=224|(61440&f)>>>12,b[1]=128|(4032&f)>>>6,b[2]=128|63&f):f>128?(b[0]=192|(1984&f)>>>6,b[1]=128|63&f):b[0]=f,this.parsedData=this.parsedData.concat(b)}this.parsedData.length!=this.data.length&&(this.parsedData.unshift(191),this.parsedData.unshift(187),this.parsedData.unshift(239))}function b(a,b){this.typeNumber=a,this.errorCorrectLevel=b,this.modules=null,this.moduleCount=0,this.dataCache=null,this.dataList=[]}function i(a,b){if(void 0==a.length)throw new Error(a.length+"/"+b);for(var c=0;c<a.length&&0==a[c];)c++;this.num=new Array(a.length-c+b);for(var d=0;d<a.length-c;d++)this.num[d]=a[d+c]}function j(a,b){this.totalCount=a,this.dataCount=b}function k(){this.buffer=[],this.length=0}function m(){return"undefined"!=typeof CanvasRenderingContext2D}function n(){var a=!1,b=navigator.userAgent;return/android/i.test(b)&&(a=!0,aMat=b.toString().match(/android ([0-9]\.[0-9])/i),aMat&&aMat[1]&&(a=parseFloat(aMat[1]))),a}function r(a,b){for(var c=1,e=s(a),f=0,g=l.length;g>=f;f++){var h=0;switch(b){case d.L:h=l[f][0];break;case d.M:h=l[f][1];break;case d.Q:h=l[f][2];break;case d.H:h=l[f][3]}if(h>=e)break;c++}if(c>l.length)throw new Error("Too long data");return c}function s(a){var b=encodeURI(a).toString().replace(/\%[0-9a-fA-F]{2}/g,"a");return b.length+(b.length!=a?3:0)}a.prototype={getLength:function(){return this.parsedData.length},write:function(a){for(var b=0,c=this.parsedData.length;c>b;b++)a.put(this.parsedData[b],8)}},b.prototype={addData:function(b){var c=new a(b);this.dataList.push(c),this.dataCache=null},isDark:function(a,b){if(0>a||this.moduleCount<=a||0>b||this.moduleCount<=b)throw new Error(a+","+b);return this.modules[a][b]},getModuleCount:function(){return this.moduleCount},make:function(){this.makeImpl(!1,this.getBestMaskPattern())},makeImpl:function(a,c){this.moduleCount=4*this.typeNumber+17,this.modules=new Array(this.moduleCount);for(var d=0;d<this.moduleCount;d++){this.modules[d]=new Array(this.moduleCount);for(var e=0;e<this.moduleCount;e++)this.modules[d][e]=null}this.setupPositionProbePattern(0,0),this.setupPositionProbePattern(this.moduleCount-7,0),this.setupPositionProbePattern(0,this.moduleCount-7),this.setupPositionAdjustPattern(),this.setupTimingPattern(),this.setupTypeInfo(a,c),this.typeNumber>=7&&this.setupTypeNumber(a),null==this.dataCache&&(this.dataCache=b.createData(this.typeNumber,this.errorCorrectLevel,this.dataList)),this.mapData(this.dataCache,c)},setupPositionProbePattern:function(a,b){for(var c=-1;7>=c;c++)if(!(-1>=a+c||this.moduleCount<=a+c))for(var d=-1;7>=d;d++)-1>=b+d||this.moduleCount<=b+d||(this.modules[a+c][b+d]=c>=0&&6>=c&&(0==d||6==d)||d>=0&&6>=d&&(0==c||6==c)||c>=2&&4>=c&&d>=2&&4>=d?!0:!1)},getBestMaskPattern:function(){for(var a=0,b=0,c=0;8>c;c++){this.makeImpl(!0,c);var d=f.getLostPoint(this);(0==c||a>d)&&(a=d,b=c)}return b},createMovieClip:function(a,b,c){var d=a.createEmptyMovieClip(b,c),e=1;this.make();for(var f=0;f<this.modules.length;f++)for(var g=f*e,h=0;h<this.modules[f].length;h++){var i=h*e,j=this.modules[f][h];j&&(d.beginFill(0,100),d.moveTo(i,g),d.lineTo(i+e,g),d.lineTo(i+e,g+e),d.lineTo(i,g+e),d.endFill())}return d},setupTimingPattern:function(){for(var a=8;a<this.moduleCount-8;a++)null==this.modules[a][6]&&(this.modules[a][6]=0==a%2);for(var b=8;b<this.moduleCount-8;b++)null==this.modules[6][b]&&(this.modules[6][b]=0==b%2)},setupPositionAdjustPattern:function(){for(var a=f.getPatternPosition(this.typeNumber),b=0;b<a.length;b++)for(var c=0;c<a.length;c++){var d=a[b],e=a[c];if(null==this.modules[d][e])for(var g=-2;2>=g;g++)for(var h=-2;2>=h;h++)this.modules[d+g][e+h]=-2==g||2==g||-2==h||2==h||0==g&&0==h?!0:!1}},setupTypeNumber:function(a){for(var b=f.getBCHTypeNumber(this.typeNumber),c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[Math.floor(c/3)][c%3+this.moduleCount-8-3]=d}for(var c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[c%3+this.moduleCount-8-3][Math.floor(c/3)]=d}},setupTypeInfo:function(a,b){for(var c=this.errorCorrectLevel<<3|b,d=f.getBCHTypeInfo(c),e=0;15>e;e++){var g=!a&&1==(1&d>>e);6>e?this.modules[e][8]=g:8>e?this.modules[e+1][8]=g:this.modules[this.moduleCount-15+e][8]=g}for(var e=0;15>e;e++){var g=!a&&1==(1&d>>e);8>e?this.modules[8][this.moduleCount-e-1]=g:9>e?this.modules[8][15-e-1+1]=g:this.modules[8][15-e-1]=g}this.modules[this.moduleCount-8][8]=!a},mapData:function(a,b){for(var c=-1,d=this.moduleCount-1,e=7,g=0,h=this.moduleCount-1;h>0;h-=2)for(6==h&&h--;;){for(var i=0;2>i;i++)if(null==this.modules[d][h-i]){var j=!1;g<a.length&&(j=1==(1&a[g]>>>e));var k=f.getMask(b,d,h-i);k&&(j=!j),this.modules[d][h-i]=j,e--,-1==e&&(g++,e=7)}if(d+=c,0>d||this.moduleCount<=d){d-=c,c=-c;break}}}},b.PAD0=236,b.PAD1=17,b.createData=function(a,c,d){for(var e=j.getRSBlocks(a,c),g=new k,h=0;h<d.length;h++){var i=d[h];g.put(i.mode,4),g.put(i.getLength(),f.getLengthInBits(i.mode,a)),i.write(g)}for(var l=0,h=0;h<e.length;h++)l+=e[h].dataCount;if(g.getLengthInBits()>8*l)throw new Error("code length overflow. ("+g.getLengthInBits()+">"+8*l+")");for(g.getLengthInBits()+4<=8*l&&g.put(0,4);0!=g.getLengthInBits()%8;)g.putBit(!1);for(;;){if(g.getLengthInBits()>=8*l)break;if(g.put(b.PAD0,8),g.getLengthInBits()>=8*l)break;g.put(b.PAD1,8)}return b.createBytes(g,e)},b.createBytes=function(a,b){for(var c=0,d=0,e=0,g=new Array(b.length),h=new Array(b.length),j=0;j<b.length;j++){var k=b[j].dataCount,l=b[j].totalCount-k;d=Math.max(d,k),e=Math.max(e,l),g[j]=new Array(k);for(var m=0;m<g[j].length;m++)g[j][m]=255&a.buffer[m+c];c+=k;var n=f.getErrorCorrectPolynomial(l),o=new i(g[j],n.getLength()-1),p=o.mod(n);h[j]=new Array(n.getLength()-1);for(var m=0;m<h[j].length;m++){var q=m+p.getLength()-h[j].length;h[j][m]=q>=0?p.get(q):0}}for(var r=0,m=0;m<b.length;m++)r+=b[m].totalCount;for(var s=new Array(r),t=0,m=0;d>m;m++)for(var j=0;j<b.length;j++)m<g[j].length&&(s[t++]=g[j][m]);for(var m=0;e>m;m++)for(var j=0;j<b.length;j++)m<h[j].length&&(s[t++]=h[j][m]);return s};for(var c={MODE_NUMBER:1,MODE_ALPHA_NUM:2,MODE_8BIT_BYTE:4,MODE_KANJI:8},d={L:1,M:0,Q:3,H:2},e={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7},f={PATTERN_POSITION_TABLE:[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],G15:1335,G18:7973,G15_MASK:21522,getBCHTypeInfo:function(a){for(var b=a<<10;f.getBCHDigit(b)-f.getBCHDigit(f.G15)>=0;)b^=f.G15<<f.getBCHDigit(b)-f.getBCHDigit(f.G15);return(a<<10|b)^f.G15_MASK},getBCHTypeNumber:function(a){for(var b=a<<12;f.getBCHDigit(b)-f.getBCHDigit(f.G18)>=0;)b^=f.G18<<f.getBCHDigit(b)-f.getBCHDigit(f.G18);return a<<12|b},getBCHDigit:function(a){for(var b=0;0!=a;)b++,a>>>=1;return b},getPatternPosition:function(a){return f.PATTERN_POSITION_TABLE[a-1]},getMask:function(a,b,c){switch(a){case e.PATTERN000:return 0==(b+c)%2;case e.PATTERN001:return 0==b%2;case e.PATTERN010:return 0==c%3;case e.PATTERN011:return 0==(b+c)%3;case e.PATTERN100:return 0==(Math.floor(b/2)+Math.floor(c/3))%2;case e.PATTERN101:return 0==b*c%2+b*c%3;case e.PATTERN110:return 0==(b*c%2+b*c%3)%2;case e.PATTERN111:return 0==(b*c%3+(b+c)%2)%2;default:throw new Error("bad maskPattern:"+a)}},getErrorCorrectPolynomial:function(a){for(var b=new i([1],0),c=0;a>c;c++)b=b.multiply(new i([1,g.gexp(c)],0));return b},getLengthInBits:function(a,b){if(b>=1&&10>b)switch(a){case c.MODE_NUMBER:return 10;case c.MODE_ALPHA_NUM:return 9;case c.MODE_8BIT_BYTE:return 8;case c.MODE_KANJI:return 8;default:throw new Error("mode:"+a)}else if(27>b)switch(a){case c.MODE_NUMBER:return 12;case c.MODE_ALPHA_NUM:return 11;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 10;default:throw new Error("mode:"+a)}else{if(!(41>b))throw new Error("type:"+b);switch(a){case c.MODE_NUMBER:return 14;case c.MODE_ALPHA_NUM:return 13;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 12;default:throw new Error("mode:"+a)}}},getLostPoint:function(a){for(var b=a.getModuleCount(),c=0,d=0;b>d;d++)for(var e=0;b>e;e++){for(var f=0,g=a.isDark(d,e),h=-1;1>=h;h++)if(!(0>d+h||d+h>=b))for(var i=-1;1>=i;i++)0>e+i||e+i>=b||(0!=h||0!=i)&&g==a.isDark(d+h,e+i)&&f++;f>5&&(c+=3+f-5)}for(var d=0;b-1>d;d++)for(var e=0;b-1>e;e++){var j=0;a.isDark(d,e)&&j++,a.isDark(d+1,e)&&j++,a.isDark(d,e+1)&&j++,a.isDark(d+1,e+1)&&j++,(0==j||4==j)&&(c+=3)}for(var d=0;b>d;d++)for(var e=0;b-6>e;e++)a.isDark(d,e)&&!a.isDark(d,e+1)&&a.isDark(d,e+2)&&a.isDark(d,e+3)&&a.isDark(d,e+4)&&!a.isDark(d,e+5)&&a.isDark(d,e+6)&&(c+=40);for(var e=0;b>e;e++)for(var d=0;b-6>d;d++)a.isDark(d,e)&&!a.isDark(d+1,e)&&a.isDark(d+2,e)&&a.isDark(d+3,e)&&a.isDark(d+4,e)&&!a.isDark(d+5,e)&&a.isDark(d+6,e)&&(c+=40);for(var k=0,e=0;b>e;e++)for(var d=0;b>d;d++)a.isDark(d,e)&&k++;var l=Math.abs(100*k/b/b-50)/5;return c+=10*l}},g={glog:function(a){if(1>a)throw new Error("glog("+a+")");return g.LOG_TABLE[a]},gexp:function(a){for(;0>a;)a+=255;for(;a>=256;)a-=255;return g.EXP_TABLE[a]},EXP_TABLE:new Array(256),LOG_TABLE:new Array(256)},h=0;8>h;h++)g.EXP_TABLE[h]=1<<h;for(var h=8;256>h;h++)g.EXP_TABLE[h]=g.EXP_TABLE[h-4]^g.EXP_TABLE[h-5]^g.EXP_TABLE[h-6]^g.EXP_TABLE[h-8];for(var h=0;255>h;h++)g.LOG_TABLE[g.EXP_TABLE[h]]=h;i.prototype={get:function(a){return this.num[a]},getLength:function(){return this.num.length},multiply:function(a){for(var b=new Array(this.getLength()+a.getLength()-1),c=0;c<this.getLength();c++)for(var d=0;d<a.getLength();d++)b[c+d]^=g.gexp(g.glog(this.get(c))+g.glog(a.get(d)));return new i(b,0)},mod:function(a){if(this.getLength()-a.getLength()<0)return this;for(var b=g.glog(this.get(0))-g.glog(a.get(0)),c=new Array(this.getLength()),d=0;d<this.getLength();d++)c[d]=this.get(d);for(var d=0;d<a.getLength();d++)c[d]^=g.gexp(g.glog(a.get(d))+b);return new i(c,0).mod(a)}},j.RS_BLOCK_TABLE=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],j.getRSBlocks=function(a,b){var c=j.getRsBlockTable(a,b);if(void 0==c)throw new Error("bad rs block @ typeNumber:"+a+"/errorCorrectLevel:"+b);for(var d=c.length/3,e=[],f=0;d>f;f++)for(var g=c[3*f+0],h=c[3*f+1],i=c[3*f+2],k=0;g>k;k++)e.push(new j(h,i));return e},j.getRsBlockTable=function(a,b){switch(b){case d.L:return j.RS_BLOCK_TABLE[4*(a-1)+0];case d.M:return j.RS_BLOCK_TABLE[4*(a-1)+1];case d.Q:return j.RS_BLOCK_TABLE[4*(a-1)+2];case d.H:return j.RS_BLOCK_TABLE[4*(a-1)+3];default:return void 0}},k.prototype={get:function(a){var b=Math.floor(a/8);return 1==(1&this.buffer[b]>>>7-a%8)},put:function(a,b){for(var c=0;b>c;c++)this.putBit(1==(1&a>>>b-c-1))},getLengthInBits:function(){return this.length},putBit:function(a){var b=Math.floor(this.length/8);this.buffer.length<=b&&this.buffer.push(0),a&&(this.buffer[b]|=128>>>this.length%8),this.length++}};var l=[[17,14,11,7],[32,26,20,14],[53,42,32,24],[78,62,46,34],[106,84,60,44],[134,106,74,58],[154,122,86,64],[192,152,108,84],[230,180,130,98],[271,213,151,119],[321,251,177,137],[367,287,203,155],[425,331,241,177],[458,362,258,194],[520,412,292,220],[586,450,322,250],[644,504,364,280],[718,560,394,310],[792,624,442,338],[858,666,482,382],[929,711,509,403],[1003,779,565,439],[1091,857,611,461],[1171,911,661,511],[1273,997,715,535],[1367,1059,751,593],[1465,1125,805,625],[1528,1190,868,658],[1628,1264,908,698],[1732,1370,982,742],[1840,1452,1030,790],[1952,1538,1112,842],[2068,1628,1168,898],[2188,1722,1228,958],[2303,1809,1283,983],[2431,1911,1351,1051],[2563,1989,1423,1093],[2699,2099,1499,1139],[2809,2213,1579,1219],[2953,2331,1663,1273]],o=function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){function g(a,b){var c=document.createElementNS("http://www.w3.org/2000/svg",a);for(var d in b)b.hasOwnProperty(d)&&c.setAttribute(d,b[d]);return c}var b=this._htOption,c=this._el,d=a.getModuleCount();Math.floor(b.width/d),Math.floor(b.height/d),this.clear();var h=g("svg",{viewBox:"0 0 "+String(d)+" "+String(d),width:"100%",height:"100%",fill:b.colorLight});h.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:xlink","http://www.w3.org/1999/xlink"),c.appendChild(h),h.appendChild(g("rect",{fill:b.colorDark,width:"1",height:"1",id:"template"}));for(var i=0;d>i;i++)for(var j=0;d>j;j++)if(a.isDark(i,j)){var k=g("use",{x:String(i),y:String(j)});k.setAttributeNS("http://www.w3.org/1999/xlink","href","#template"),h.appendChild(k)}},a.prototype.clear=function(){for(;this._el.hasChildNodes();)this._el.removeChild(this._el.lastChild)},a}(),p="svg"===document.documentElement.tagName.toLowerCase(),q=p?o:m()?function(){function a(){this._elImage.src=this._elCanvas.toDataURL("image/png"),this._elImage.style.display="block",this._elCanvas.style.display="none"}function d(a,b){var c=this;if(c._fFail=b,c._fSuccess=a,null===c._bSupportDataURI){var d=document.createElement("img"),e=function(){c._bSupportDataURI=!1,c._fFail&&_fFail.call(c)},f=function(){c._bSupportDataURI=!0,c._fSuccess&&c._fSuccess.call(c)};return d.onabort=e,d.onerror=e,d.onload=f,d.src="data:image/gif;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==",void 0}c._bSupportDataURI===!0&&c._fSuccess?c._fSuccess.call(c):c._bSupportDataURI===!1&&c._fFail&&c._fFail.call(c)}if(this._android&&this._android<=2.1){var b=1/window.devicePixelRatio,c=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(a,d,e,f,g,h,i,j){if("nodeName"in a&&/img/i.test(a.nodeName))for(var l=arguments.length-1;l>=1;l--)arguments[l]=arguments[l]*b;else"undefined"==typeof j&&(arguments[1]*=b,arguments[2]*=b,arguments[3]*=b,arguments[4]*=b);c.apply(this,arguments)}}var e=function(a,b){this._bIsPainted=!1,this._android=n(),this._htOption=b,this._elCanvas=document.createElement("canvas"),this._elCanvas.width=b.width,this._elCanvas.height=b.height,a.appendChild(this._elCanvas),this._el=a,this._oContext=this._elCanvas.getContext("2d"),this._bIsPainted=!1,this._elImage=document.createElement("img"),this._elImage.style.display="none",this._el.appendChild(this._elImage),this._bSupportDataURI=null};return e.prototype.draw=function(a){var b=this._elImage,c=this._oContext,d=this._htOption,e=a.getModuleCount(),f=d.width/e,g=d.height/e,h=Math.round(f),i=Math.round(g);b.style.display="none",this.clear();for(var j=0;e>j;j++)for(var k=0;e>k;k++){var l=a.isDark(j,k),m=k*f,n=j*g;c.strokeStyle=l?d.colorDark:d.colorLight,c.lineWidth=1,c.fillStyle=l?d.colorDark:d.colorLight,c.fillRect(m,n,f,g),c.strokeRect(Math.floor(m)+.5,Math.floor(n)+.5,h,i),c.strokeRect(Math.ceil(m)-.5,Math.ceil(n)-.5,h,i)}this._bIsPainted=!0},e.prototype.makeImage=function(){this._bIsPainted&&d.call(this,a)},e.prototype.isPainted=function(){return this._bIsPainted},e.prototype.clear=function(){this._oContext.clearRect(0,0,this._elCanvas.width,this._elCanvas.height),this._bIsPainted=!1},e.prototype.round=function(a){return a?Math.floor(1e3*a)/1e3:a},e}():function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){for(var b=this._htOption,c=this._el,d=a.getModuleCount(),e=Math.floor(b.width/d),f=Math.floor(b.height/d),g=['<table style="border:0;border-collapse:collapse;">'],h=0;d>h;h++){g.push("<tr>");for(var i=0;d>i;i++)g.push('<td style="border:0;border-collapse:collapse;padding:0;margin:0;width:'+e+"px;height:"+f+"px;background-color:"+(a.isDark(h,i)?b.colorDark:b.colorLight)+';"></td>');g.push("</tr>")}g.push("</table>"),c.innerHTML=g.join("");var j=c.childNodes[0],k=(b.width-j.offsetWidth)/2,l=(b.height-j.offsetHeight)/2;k>0&&l>0&&(j.style.margin=l+"px "+k+"px")},a.prototype.clear=function(){this._el.innerHTML=""},a}();QRCode=function(a,b){if(this._htOption={width:256,height:256,typeNumber:4,colorDark:"#000000",colorLight:"#ffffff",correctLevel:d.H},"string"==typeof b&&(b={text:b}),b)for(var c in b)this._htOption[c]=b[c];"string"==typeof a&&(a=document.getElementById(a)),this._android=n(),this._el=a,this._oQRCode=null,this._oDrawing=new q(this._el,this._htOption),this._htOption.text&&this.makeCode(this._htOption.text)},QRCode.prototype.makeCode=function(a){this._oQRCode=new b(r(a,this._htOption.correctLevel),this._htOption.correctLevel),this._oQRCode.addData(a),this._oQRCode.make(),this._el.title=a,this._oDrawing.draw(this._oQRCode),this.makeImage()},QRCode.prototype.makeImage=function(){"function"==typeof this._oDrawing.makeImage&&(!this._android||this._android>=3)&&this._oDrawing.makeImage()},QRCode.prototype.clear=function(){this._oDrawing.clear()},QRCode.CorrectLevel=d}();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#eef2f6;--surface:#fff;--surface2:#f6f8fb;--ink:#14263a;--muted:#5a6b7d;--navy:#0f2a44;--navy2:#173d61;--gold:#b98a2f;--gold2:#f3e5c3;--line:#d7e0ea;--ok:#176b4a;--okbg:#e2f2e9;--warn:#8a5a00;--warnbg:#fdf0d3;--bad:#a4262c;--badbg:#fbe7e8;--radius:14px}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1622;--surface:#142334;--surface2:#1a2d42;--ink:#e8eff6;--muted:#a9bccd;--navy:#0a1d30;--navy2:#1d4568;--gold:#d9ad55;--gold2:#3a2f16;--line:#2b4259;--ok:#7fd6ae;--okbg:#143527;--warn:#f0c66d;--warnbg:#3a2c10;--bad:#ff9aa0;--badbg:#3d1a1e}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Libre Franklin",system-ui,sans-serif;line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button,[role=button],select,summary{min-height:40px}
+a{color:var(--navy2)}@media(prefers-color-scheme:dark){a{color:#9fc6ee}}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.site{background:var(--navy);color:#fff}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:16px 0 12px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto;min-width:0}
+.mark{width:44px;height:44px;flex:0 0 44px;border:2px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-family:"Source Serif 4",Georgia,serif;font-weight:700;font-size:17px;color:#fff;background:rgba(255,255,255,.06)}
+.brand strong{display:block;font-family:"Source Serif 4",Georgia,serif;font-size:21px;line-height:1.15}
+.brand span{display:block;font-size:12.5px;color:#c6d5e4}
+.langs{display:flex;gap:4px;flex-wrap:wrap}
+.langs button{background:transparent;color:#dbe7f2;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;cursor:pointer;font-weight:600;font-size:13px}
+.langs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#1c1607}
+nav.main{display:flex;flex-wrap:wrap;gap:4px;padding:0 0 14px}
+nav.main button{background:transparent;border:0;color:#dbe7f2;padding:9px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+nav.main button:hover{background:rgba(255,255,255,.1)}
+nav.main button.active{background:#fff;color:var(--navy)}
+main{padding:28px 0 56px}
+.hero{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border-radius:18px;padding:34px 30px;margin-bottom:24px;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-120px;top:-90px;width:240px;height:240px;border:34px solid rgba(185,138,47,.28);border-radius:50%}
+.hero h1{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(28px,4.5vw,42px);line-height:1.12;margin:0 0 10px;max-width:680px;position:relative;z-index:1}
+.hero p{margin:0;max-width:640px;color:#d5e2ef;position:relative;z-index:1}
+h1.page{font-family:"Source Serif 4",Georgia,serif;font-size:clamp(26px,4vw,36px);margin:0 0 8px;line-height:1.15}
+h2{font-family:"Source Serif 4",Georgia,serif;font-size:23px;margin:0 0 10px}
+h3{margin:0 0 6px;font-size:17px}
+.lead{color:var(--muted);max-width:760px;margin:0 0 22px}
+.banner{border-radius:var(--radius);padding:14px 16px;margin:0 0 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.banner.warn{background:var(--warnbg);color:var(--warn);border:1px solid currentColor}
+.banner.info{background:var(--surface);border:1px solid var(--line)}
+.banner p{margin:0;flex:1 1 320px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:8px}
+.card p{margin:0;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--muted)}
+.badge{display:inline-block;align-self:flex-start;background:var(--gold2);color:var(--warn);border:1px solid var(--gold);font-weight:700;font-size:12px;letter-spacing:.02em;padding:3px 10px;border-radius:999px}
+.badge.closed{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.badge.open{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.cats{margin:8px 0 4px;padding:0;list-style:none;display:grid;gap:6px}
+.cats li{display:flex;justify-content:space-between;gap:12px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:14.5px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--navy);color:#fff;border:1px solid var(--navy);border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;text-decoration:none;min-height:44px}
+@media(prefers-color-scheme:dark){.btn{background:var(--navy2);border-color:var(--navy2)}}
+.btn:hover{filter:brightness(1.15)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#1c1607}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn.small{padding:7px 13px;min-height:40px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card .btn{margin-top:auto}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-bottom:20px}
+.two{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start}
+@media(max-width:820px){.two{grid-template-columns:1fr}.hero{padding:26px 20px}.wrap{padding:0 16px}}
+form{display:grid;gap:14px}
+label{display:grid;gap:5px;font-weight:600;font-size:14.5px}
+label.check{display:flex;align-items:center;gap:10px;font-weight:500;min-height:40px}
+label.check input{width:20px;height:20px;flex:0 0 20px}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:96px;resize:vertical}
+.hint{font-size:13px;color:var(--muted);font-weight:400}
+.msg{border-radius:10px;padding:12px 14px;margin:0 0 16px;font-weight:600}
+.msg.ok{background:var(--okbg);color:var(--ok)}
+.msg.bad{background:var(--badbg);color:var(--bad)}
+.msg.warn{background:var(--warnbg);color:var(--warn)}
+.ticket{display:grid;grid-template-columns:1fr auto;gap:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:16px}
+@media(max-width:560px){.ticket{grid-template-columns:1fr}.qrbox{justify-self:start}}
+.qrbox{background:#fff;padding:10px;border-radius:10px;border:1px solid var(--line);width:180px}
+.qrbox .num{text-align:center;font-weight:800;letter-spacing:.04em;color:#14263a;margin-top:8px;font-size:14px;word-break:break-all}
+.status{font-weight:800}
+.status.Réservé{color:var(--ok)}.status.Entré{color:var(--navy2)}.status.Annulé{color:var(--bad)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.tabs button{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:600}
+.tabs button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.rowline{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+.rowline p{margin:0}
+.catrow{display:grid;grid-template-columns:1.4fr .7fr .8fr .8fr 1.4fr auto;gap:10px;align-items:end;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:14px}
+@media(max-width:900px){.catrow{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.catrow{grid-template-columns:1fr}}
+.copyrow{display:flex;gap:8px;flex-wrap:wrap}
+.copyrow input{flex:1 1 240px}
+footer.site{background:var(--navy);color:#c6d5e4;padding:30px 0 calc(30px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+footer.site .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:22px}
+footer.site strong{color:#fff;display:block;margin-bottom:8px}
+footer.site button.link{background:none;border:0;color:#dbe7f2;cursor:pointer;padding:8px 0;display:block;text-align:left;min-height:36px;text-decoration:underline}
+footer.site p{margin:0 0 6px;font-size:14px}
+.legal p,.legal li{color:var(--muted)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="site"><div class="wrap">
+  <div class="topbar">
+    <div class="brand"><div class="mark" aria-hidden="true">GA</div>
+      <div><strong>Global Alliance</strong><span id="brandSub"></span></div>
+    </div>
+    <div class="langs" id="langs" role="group" aria-label="Langue / Language"></div>
+  </div>
+  <nav class="main" id="mainNav" aria-label="Navigation principale"></nav>
+</div></header>
+<main><div class="wrap" id="app" aria-live="polite"></div></main>
+<footer class="site"><div class="wrap"><div class="cols" id="foot"></div></div></footer>
+
+<script>
+"use strict";
+/* ============================================================
+   Billetterie Global Alliance — Super Confédération Internationale Faîtière
+   Firebase : projet indépendant « billetterie-global-alliance ».
+   Configuration du projet branchée : comptes et réservations réelles
+   actifs via Firebase Auth et Firestore.
+   Collections Firestore :
+     users      { prenom, nom, admin, permissions:{evenements,controle}, poste }
+     evenements { titre, description, date, lieu, statut, exemple,
+                  categories:[{id,nom,prix,placesTotal,placesRestantes,lienStripe}] }
+     billets    { userId, evenementId, evenementTitre, categorie, quantite,
+                  numero, statut:"Réservé"|"Entré"|"Annulé", creeLe, entreLe }
+   L'adresse e-mail sert uniquement à la connexion (Firebase Auth) :
+   elle n'est jamais stockée dans Firestore ni affichée publiquement.
+   Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
+   supérieur à 0 ET un lien de paiement Stripe renseigné par
+   l'administration, le bouton « Payer » redirige vers ce lien.
+   ============================================================ */
+var firebaseConfig = {
+  apiKey: "AIzaSyBpBSMHa0cjBG1WExFTXqh_OaOa6JN0gFo",
+  authDomain: "billetterie-global-alliance.firebaseapp.com",
+  projectId: "billetterie-global-alliance",
+  storageBucket: "billetterie-global-alliance.firebasestorage.app",
+  messagingSenderId: "791272510892",
+  appId: "1:791272510892:web:497c9c8df1f96bcacb9609"
+};
+var FIREBASE_READY = Object.keys(firebaseConfig).every(function(k){return typeof firebaseConfig[k]==="string" && firebaseConfig[k].length>0;});
+var CONTACT_EMAIL = "association.globalalliance@gmail.com";
+var POSTES = ["Président","Co-Président","Vice-Président","Trésorier Général","Trésorier Adjoint","Secrétaire Général","Secrétaire Adjoint","Secrétaire","Bureau de l'association"];
+
+/* ---------- Textes (le français est la source ; chaque langue repart du français) ---------- */
+var T = {
+fr:{sub:"Super Confédération Internationale Faîtière — Billetterie",navHome:"Événements",navTickets:"Mes billets",navAccount:"Mon compte",navAdmin:"Administration",
+heroT:"Réservez vos places aux événements Global Alliance",heroP:"Choisissez un événement, sélectionnez votre catégorie de billet et présentez votre QR code à l'entrée. Les réservations sont gratuites pour le moment ; le paiement par carte via Stripe pourra être activé ultérieurement par l'association.",
+events:"Événements",eventsLead:"Voici les événements de la billetterie. Les événements d'exemple servent uniquement à présenter le fonctionnement de la billetterie : leurs dates et lieux sont à remplacer par les vrais événements créés par l'administration.",
+example:"Événement d'exemple",open:"Réservations ouvertes",closed:"Réservations closes",full:"Complet",seatsLeft:"places restantes",seatLeft:"place restante",free:"Gratuit",details:"Voir et réserver",back:"Retour aux événements",
+date:"Date",place:"Lieu",categories:"Catégories de billets",price:"Prix",reserve:"Réserver",pay:"Payer",quantity:"Quantité",category:"Catégorie",
+payNote:"Paiement sécurisé via Stripe : vous serez redirigé vers la page de paiement de l'association. Votre billet sera confirmé après le paiement.",
+freeNote:"Réservation gratuite : votre billet avec QR code est généré immédiatement après confirmation.",
+paidNoStripe:"Le prix est indiqué à titre d'information : le paiement en ligne n'est pas encore activé pour cette catégorie, la réservation est donc gratuite pour le moment.",
+needAccount:"Créez votre compte ou connectez-vous pour réserver vos places.",goAccount:"Créer un compte / Se connecter",
+unavailable:"Le service de réservation est momentanément indisponible : la billetterie n'est pas encore branchée sur son espace de données. Vous pouvez consulter les événements d'exemple en lecture, ou activer la simulation locale pour découvrir le parcours complet.",
+simOn:"Simulation locale activée : vous pouvez tester les comptes, les réservations, les annulations et le contrôle des entrées. Aucune donnée n'est enregistrée ni transmise ; tout disparaît à la fermeture de la page.",
+enableSim:"Activer la simulation locale",disableSim:"Quitter la simulation",
+account:"Mon compte",login:"Se connecter",register:"Créer mon compte",logout:"Se déconnecter",firstName:"Prénom",lastName:"Nom",email:"Adresse e-mail",password:"Mot de passe",
+privacyMention:"Votre adresse e-mail sert uniquement à votre connexion. Elle n'est jamais stockée dans notre base de données ni affichée publiquement.",
+welcome:"Vous êtes connecté en tant que",poste:"Poste",noPoste:"Aucun poste",adminYes:"Administrateur",member:"Membre",
+myTickets:"Mes billets",myTicketsLead:"Présentez le QR code de chaque billet à l'entrée de l'événement. Vous pouvez annuler un billet non utilisé : ses places sont alors libérées immédiatement.",
+noTickets:"Vous n'avez pas encore de billet. Parcourez les événements pour effectuer votre première réservation.",
+ticketNo:"Numéro de billet",status:"Statut",cancel:"Annuler ce billet",cancelled:"Annulé",entered:"Entré",reserved:"Réservé",
+reservedOk:"Votre réservation est confirmée. Votre billet est disponible dans « Mes billets ».",
+cancelOk:"Billet annulé : les places ont été libérées.",notEnough:"Il ne reste pas assez de places dans cette catégorie.",
+admin:"Panneau d'administration",adminLead:"Gérez les événements, les participants, le contrôle des entrées et les accès des membres.",
+tabEvents:"Événements",tabParticipants:"Participants",tabControl:"Contrôle des entrées",tabMembers:"Membres et accès",
+newEvent:"Créer un événement",editEvent:"Modifier",closeEvent:"Clore les réservations",reopenEvent:"Rouvrir les réservations",save:"Enregistrer",title:"Titre",description:"Description",statut:"Statut",isExample:"Événement d'exemple",catName:"Nom de la catégorie",seatsTotal:"Places au total",seatsRemaining:"Places restantes",stripeLink:"Lien de paiement Stripe (optionnel)",addCat:"Ajouter une catégorie",removeCat:"Retirer",
+stripeAdminNote:"Stripe se branchera quand le compte de l'association sera prêt : renseignez alors le lien de paiement Stripe de chaque catégorie payante. Tant que le champ est vide, la réservation reste gratuite. Aucun encaissement n'est simulé sur ce site.",
+participants:"Liste des participants",chooseEvent:"Choisissez un événement",noParticipants:"Aucun participant pour cet événement pour le moment.",holder:"Titulaire",
+control:"Contrôle des entrées",controlLead:"Saisissez ou scannez le numéro du billet présenté à l'entrée, puis validez.",check:"Valider l'entrée",enterNumber:"Numéro du billet",
+entryOk:"Entrée validée : bon événement !",entryUsed:"Billet refusé : ce billet a déjà été utilisé.",entryCancelled:"Billet refusé : ce billet a été annulé.",entryUnknown:"Billet refusé : numéro inconnu.",
+members:"Membres et accès",membersLead:"Attribuez les postes du bureau et les permissions. Chaque poste du bureau donne automatiquement la permission administrateur ; retirer le poste retire cet accès, sauf si vous recochez ensuite la case administrateur manuellement.",
+permAdmin:"Administrateur",permEvents:"Gestion des événements",permControl:"Contrôle des entrées",permissions:"Permissions",
+demoAdmin:"Activer l'accès administrateur de démonstration",needAdmin:"Cette section est réservée aux membres autorisés. Connectez-vous avec un compte disposant des permissions nécessaires.",
+contact:"Contact",copy:"Copier",copied:"Adresse copiée.",legal:"Mentions légales",cgu:"CGU / CGV",privacy:"Confidentialité",headOffice:"Siège social",president:"Président et directeur de la publication",toComplete:"à compléter",
+errGeneric:"Une erreur est survenue. Veuillez réessayer.",errAuth:"Connexion impossible : vérifiez votre adresse e-mail et votre mot de passe.",accountCreated:"Votre compte est créé. Bienvenue !",loggedIn:"Connexion réussie. Bienvenue !",saved:"Modifications enregistrées.",eventSaved:"Événement enregistré.",accessSaved:"Accès mis à jour.",
+limitNote:"Contrôle des places : la vérification s'effectue côté navigateur avant l'enregistrement, sans transaction serveur. En cas de très forte affluence simultanée, l'administration vérifiera la liste des participants avant l'événement."},
+en:{sub:"International Umbrella Super-Confederation — Ticketing",navHome:"Events",navTickets:"My tickets",navAccount:"My account",navAdmin:"Administration",
+heroT:"Book your seats for Global Alliance events",heroP:"Choose an event, select your ticket category and present your QR code at the entrance. Bookings are free for now; card payment via Stripe may be enabled later by the association.",
+events:"Events",eventsLead:"Here are the ticketing events. Example events only demonstrate how the ticketing works: their dates and venues are to be replaced by the real events created by the administration.",
+example:"Example event",open:"Bookings open",closed:"Bookings closed",full:"Sold out",seatsLeft:"seats left",seatLeft:"seat left",free:"Free",details:"View and book",back:"Back to events",
+date:"Date",place:"Venue",categories:"Ticket categories",price:"Price",reserve:"Book",pay:"Pay",quantity:"Quantity",category:"Category",
+payNote:"Secure payment via Stripe: you will be redirected to the association's payment page. Your ticket will be confirmed after payment.",
+freeNote:"Free booking: your ticket with QR code is generated immediately after confirmation.",
+paidNoStripe:"The price is shown for information: online payment is not yet enabled for this category, so booking is free for now.",
+needAccount:"Create your account or sign in to book your seats.",goAccount:"Create an account / Sign in",
+unavailable:"The booking service is temporarily unavailable: ticketing is not yet connected to its data space. You can browse the example events, or enable the local simulation to discover the full journey.",
+simOn:"Local simulation enabled: you can test accounts, bookings, cancellations and entry control. No data is stored or transmitted; everything disappears when the page is closed.",
+enableSim:"Enable local simulation",disableSim:"Leave simulation",
+account:"My account",login:"Sign in",register:"Create my account",logout:"Sign out",firstName:"First name",lastName:"Last name",email:"Email address",password:"Password",
+privacyMention:"Your email address is used only for signing in. It is never stored in our database nor displayed publicly.",
+welcome:"You are signed in as",poste:"Role",noPoste:"No role",adminYes:"Administrator",member:"Member",
+myTickets:"My tickets",myTicketsLead:"Present each ticket's QR code at the event entrance. You may cancel an unused ticket: its seats are then released immediately.",
+noTickets:"You have no tickets yet. Browse the events to make your first booking.",
+ticketNo:"Ticket number",status:"Status",cancel:"Cancel this ticket",cancelled:"Cancelled",entered:"Checked in",reserved:"Booked",
+reservedOk:"Your booking is confirmed. Your ticket is available under “My tickets”.",
+cancelOk:"Ticket cancelled: the seats have been released.",notEnough:"There are not enough seats left in this category.",
+admin:"Administration panel",adminLead:"Manage events, participants, entry control and member access.",
+tabEvents:"Events",tabParticipants:"Participants",tabControl:"Entry control",tabMembers:"Members and access",
+newEvent:"Create an event",editEvent:"Edit",closeEvent:"Close bookings",reopenEvent:"Reopen bookings",save:"Save",title:"Title",description:"Description",statut:"Status",isExample:"Example event",catName:"Category name",seatsTotal:"Total seats",seatsRemaining:"Seats left",stripeLink:"Stripe payment link (optional)",addCat:"Add a category",removeCat:"Remove",
+stripeAdminNote:"Stripe will be connected when the association's account is ready: then enter the Stripe payment link for each paid category. While the field is empty, booking stays free. No payment is simulated on this site.",
+participants:"Participant list",chooseEvent:"Choose an event",noParticipants:"No participants for this event yet.",holder:"Holder",
+control:"Entry control",controlLead:"Type or scan the ticket number presented at the entrance, then confirm.",check:"Confirm entry",enterNumber:"Ticket number",
+entryOk:"Entry confirmed: enjoy the event!",entryUsed:"Ticket refused: this ticket has already been used.",entryCancelled:"Ticket refused: this ticket was cancelled.",entryUnknown:"Ticket refused: unknown number.",
+members:"Members and access",membersLead:"Assign board roles and permissions. Each board role automatically grants administrator permission; removing the role removes that access, unless you manually re-tick the administrator box afterwards.",
+permAdmin:"Administrator",permEvents:"Event management",permControl:"Entry control",permissions:"Permissions",
+demoAdmin:"Enable demonstration administrator access",needAdmin:"This section is reserved for authorised members. Sign in with an account holding the required permissions.",
+contact:"Contact",copy:"Copy",copied:"Address copied.",legal:"Legal notice",cgu:"Terms / Sales terms",privacy:"Privacy",headOffice:"Registered office",president:"President and publication director",toComplete:"to be completed",
+errGeneric:"An error occurred. Please try again.",errAuth:"Sign-in failed: check your email address and password.",accountCreated:"Your account has been created. Welcome!",loggedIn:"Signed in successfully. Welcome!",saved:"Changes saved.",eventSaved:"Event saved.",accessSaved:"Access updated.",
+limitNote:"Seat control: availability is checked in the browser before saving, without a server transaction. In case of very heavy simultaneous demand, the administration will check the participant list before the event."},
+es:{sub:"Superconfederación Internacional — Taquilla",navHome:"Eventos",navTickets:"Mis entradas",navAccount:"Mi cuenta",navAdmin:"Administración",
+heroT:"Reserve sus plazas para los eventos de Global Alliance",heroP:"Elija un evento, seleccione su categoría de entrada y presente su código QR en la entrada. Las reservas son gratuitas por el momento; el pago con tarjeta mediante Stripe podrá activarse más adelante.",
+events:"Eventos",eventsLead:"Estos son los eventos de la taquilla. Los eventos de ejemplo solo muestran el funcionamiento de la taquilla: sus fechas y lugares deben sustituirse por los eventos reales creados por la administración.",
+example:"Evento de ejemplo",open:"Reservas abiertas",closed:"Reservas cerradas",full:"Completo",seatsLeft:"plazas restantes",seatLeft:"plaza restante",free:"Gratuito",details:"Ver y reservar",back:"Volver a los eventos",
+date:"Fecha",place:"Lugar",categories:"Categorías de entradas",price:"Precio",reserve:"Reservar",pay:"Pagar",quantity:"Cantidad",category:"Categoría",
+payNote:"Pago seguro mediante Stripe: será redirigido a la página de pago de la asociación. Su entrada se confirmará tras el pago.",
+freeNote:"Reserva gratuita: su entrada con código QR se genera inmediatamente tras la confirmación.",
+paidNoStripe:"El precio se indica a título informativo: el pago en línea aún no está activado para esta categoría, por lo que la reserva es gratuita por el momento.",
+needAccount:"Cree su cuenta o inicie sesión para reservar sus plazas.",goAccount:"Crear una cuenta / Iniciar sesión",
+unavailable:"El servicio de reserva no está disponible temporalmente: la taquilla aún no está conectada a su espacio de datos. Puede consultar los eventos de ejemplo o activar la simulación local para descubrir el recorrido completo.",
+simOn:"Simulación local activada: puede probar las cuentas, las reservas, las cancelaciones y el control de entradas. No se guarda ni se transmite ningún dato; todo desaparece al cerrar la página.",
+enableSim:"Activar la simulación local",disableSim:"Salir de la simulación",
+account:"Mi cuenta",login:"Iniciar sesión",register:"Crear mi cuenta",logout:"Cerrar sesión",firstName:"Nombre",lastName:"Apellido",email:"Correo electrónico",password:"Contraseña",
+privacyMention:"Su correo electrónico se utiliza únicamente para iniciar sesión. Nunca se almacena en nuestra base de datos ni se muestra públicamente.",
+welcome:"Ha iniciado sesión como",poste:"Cargo",noPoste:"Sin cargo",adminYes:"Administrador",member:"Miembro",
+myTickets:"Mis entradas",myTicketsLead:"Presente el código QR de cada entrada en el acceso al evento. Puede cancelar una entrada no utilizada: sus plazas se liberan de inmediato.",
+noTickets:"Aún no tiene entradas. Explore los eventos para hacer su primera reserva.",
+ticketNo:"Número de entrada",status:"Estado",cancel:"Cancelar esta entrada",cancelled:"Cancelada",entered:"Acceso registrado",reserved:"Reservada",
+reservedOk:"Su reserva está confirmada. Su entrada está disponible en «Mis entradas».",
+cancelOk:"Entrada cancelada: las plazas han sido liberadas.",notEnough:"No quedan suficientes plazas en esta categoría.",
+admin:"Panel de administración",adminLead:"Gestione los eventos, los participantes, el control de accesos y los permisos de los miembros.",
+tabEvents:"Eventos",tabParticipants:"Participantes",tabControl:"Control de accesos",tabMembers:"Miembros y accesos",
+newEvent:"Crear un evento",editEvent:"Editar",closeEvent:"Cerrar las reservas",reopenEvent:"Reabrir las reservas",save:"Guardar",title:"Título",description:"Descripción",statut:"Estado",isExample:"Evento de ejemplo",catName:"Nombre de la categoría",seatsTotal:"Plazas totales",seatsRemaining:"Plazas restantes",stripeLink:"Enlace de pago de Stripe (opcional)",addCat:"Añadir una categoría",removeCat:"Quitar",
+stripeAdminNote:"Stripe se conectará cuando la cuenta de la asociación esté lista: introduzca entonces el enlace de pago de Stripe de cada categoría de pago. Mientras el campo esté vacío, la reserva seguirá siendo gratuita. En este sitio no se simula ningún cobro.",
+participants:"Lista de participantes",chooseEvent:"Elija un evento",noParticipants:"Aún no hay participantes para este evento.",holder:"Titular",
+control:"Control de accesos",controlLead:"Escriba o escanee el número de la entrada presentada en el acceso y confirme.",check:"Validar el acceso",enterNumber:"Número de entrada",
+entryOk:"Acceso validado: ¡que disfrute del evento!",entryUsed:"Entrada rechazada: esta entrada ya ha sido utilizada.",entryCancelled:"Entrada rechazada: esta entrada fue cancelada.",entryUnknown:"Entrada rechazada: número desconocido.",
+members:"Miembros y accesos",membersLead:"Asigne los cargos de la junta y los permisos. Cada cargo de la junta concede automáticamente el permiso de administrador; retirar el cargo retira ese acceso, salvo que vuelva a marcar manualmente la casilla de administrador.",
+permAdmin:"Administrador",permEvents:"Gestión de eventos",permControl:"Control de accesos",permissions:"Permisos",
+demoAdmin:"Activar el acceso de administrador de demostración",needAdmin:"Esta sección está reservada a los miembros autorizados. Inicie sesión con una cuenta con los permisos necesarios.",
+contact:"Contacto",copy:"Copiar",copied:"Dirección copiada.",legal:"Aviso legal",cgu:"Condiciones de uso / venta",privacy:"Privacidad",headOffice:"Sede social",president:"Presidente y director de publicación",toComplete:"por completar",
+errGeneric:"Se ha producido un error. Inténtelo de nuevo.",errAuth:"No se pudo iniciar sesión: compruebe su correo y su contraseña.",accountCreated:"Su cuenta ha sido creada. ¡Bienvenido!",loggedIn:"Sesión iniciada. ¡Bienvenido!",saved:"Cambios guardados.",eventSaved:"Evento guardado.",accessSaved:"Acceso actualizado.",
+limitNote:"Control de plazas: la disponibilidad se comprueba en el navegador antes de guardar, sin transacción en el servidor. En caso de una demanda simultánea muy alta, la administración revisará la lista de participantes antes del evento."},
+de:{sub:"Internationale Dach-Superkonföderation — Ticketshop",navHome:"Veranstaltungen",navTickets:"Meine Tickets",navAccount:"Mein Konto",navAdmin:"Verwaltung",
+heroT:"Reservieren Sie Ihre Plätze für Veranstaltungen der Global Alliance",heroP:"Wählen Sie eine Veranstaltung, Ihre Ticketkategorie und zeigen Sie Ihren QR-Code am Eingang. Reservierungen sind derzeit kostenlos; Kartenzahlung über Stripe kann später vom Verein aktiviert werden.",
+events:"Veranstaltungen",eventsLead:"Dies sind die Veranstaltungen des Ticketshops. Beispielveranstaltungen zeigen nur die Funktionsweise des Ticketshops: Daten und Orte sind durch die echten, von der Verwaltung angelegten Veranstaltungen zu ersetzen.",
+example:"Beispielveranstaltung",open:"Reservierungen geöffnet",closed:"Reservierungen geschlossen",full:"Ausgebucht",seatsLeft:"Plätze übrig",seatLeft:"Platz übrig",free:"Kostenlos",details:"Ansehen und reservieren",back:"Zurück zu den Veranstaltungen",
+date:"Datum",place:"Ort",categories:"Ticketkategorien",price:"Preis",reserve:"Reservieren",pay:"Bezahlen",quantity:"Anzahl",category:"Kategorie",
+payNote:"Sichere Zahlung über Stripe: Sie werden zur Zahlungsseite des Vereins weitergeleitet. Ihr Ticket wird nach der Zahlung bestätigt.",
+freeNote:"Kostenlose Reservierung: Ihr Ticket mit QR-Code wird sofort nach der Bestätigung erstellt.",
+paidNoStripe:"Der Preis dient nur zur Information: Die Online-Zahlung ist für diese Kategorie noch nicht aktiviert, die Reservierung ist daher derzeit kostenlos.",
+needAccount:"Erstellen Sie Ihr Konto oder melden Sie sich an, um Plätze zu reservieren.",goAccount:"Konto erstellen / Anmelden",
+unavailable:"Der Reservierungsdienst ist vorübergehend nicht verfügbar: Der Ticketshop ist noch nicht mit seinem Datenbereich verbunden. Sie können die Beispielveranstaltungen ansehen oder die lokale Simulation aktivieren, um den gesamten Ablauf kennenzulernen.",
+simOn:"Lokale Simulation aktiviert: Sie können Konten, Reservierungen, Stornierungen und Einlasskontrolle testen. Es werden keine Daten gespeichert oder übertragen; alles verschwindet beim Schließen der Seite.",
+enableSim:"Lokale Simulation aktivieren",disableSim:"Simulation verlassen",
+account:"Mein Konto",login:"Anmelden",register:"Mein Konto erstellen",logout:"Abmelden",firstName:"Vorname",lastName:"Nachname",email:"E-Mail-Adresse",password:"Passwort",
+privacyMention:"Ihre E-Mail-Adresse dient ausschließlich zur Anmeldung. Sie wird niemals in unserer Datenbank gespeichert oder öffentlich angezeigt.",
+welcome:"Sie sind angemeldet als",poste:"Amt",noPoste:"Kein Amt",adminYes:"Administrator",member:"Mitglied",
+myTickets:"Meine Tickets",myTicketsLead:"Zeigen Sie den QR-Code jedes Tickets am Eingang. Sie können ein ungenutztes Ticket stornieren: Die Plätze werden sofort freigegeben.",
+noTickets:"Sie haben noch keine Tickets. Durchsuchen Sie die Veranstaltungen für Ihre erste Reservierung.",
+ticketNo:"Ticketnummer",status:"Status",cancel:"Dieses Ticket stornieren",cancelled:"Storniert",entered:"Eingecheckt",reserved:"Reserviert",
+reservedOk:"Ihre Reservierung ist bestätigt. Ihr Ticket finden Sie unter „Meine Tickets“.",
+cancelOk:"Ticket storniert: Die Plätze wurden freigegeben.",notEnough:"In dieser Kategorie sind nicht genügend Plätze übrig.",
+admin:"Verwaltungsbereich",adminLead:"Verwalten Sie Veranstaltungen, Teilnehmer, Einlasskontrolle und Mitgliederzugänge.",
+tabEvents:"Veranstaltungen",tabParticipants:"Teilnehmer",tabControl:"Einlasskontrolle",tabMembers:"Mitglieder und Zugänge",
+newEvent:"Veranstaltung erstellen",editEvent:"Bearbeiten",closeEvent:"Reservierungen schließen",reopenEvent:"Reservierungen wieder öffnen",save:"Speichern",title:"Titel",description:"Beschreibung",statut:"Status",isExample:"Beispielveranstaltung",catName:"Kategoriename",seatsTotal:"Plätze insgesamt",seatsRemaining:"Plätze übrig",stripeLink:"Stripe-Zahlungslink (optional)",addCat:"Kategorie hinzufügen",removeCat:"Entfernen",
+stripeAdminNote:"Stripe wird angeschlossen, sobald das Konto des Vereins bereit ist: Tragen Sie dann den Stripe-Zahlungslink jeder kostenpflichtigen Kategorie ein. Solange das Feld leer ist, bleibt die Reservierung kostenlos. Auf dieser Seite wird keine Zahlung simuliert.",
+participants:"Teilnehmerliste",chooseEvent:"Veranstaltung wählen",noParticipants:"Für diese Veranstaltung gibt es noch keine Teilnehmer.",holder:"Inhaber",
+control:"Einlasskontrolle",controlLead:"Geben oder scannen Sie die Ticketnummer am Eingang und bestätigen Sie.",check:"Einlass bestätigen",enterNumber:"Ticketnummer",
+entryOk:"Einlass bestätigt: Viel Freude bei der Veranstaltung!",entryUsed:"Ticket abgelehnt: Dieses Ticket wurde bereits verwendet.",entryCancelled:"Ticket abgelehnt: Dieses Ticket wurde storniert.",entryUnknown:"Ticket abgelehnt: unbekannte Nummer.",
+members:"Mitglieder und Zugänge",membersLead:"Vergeben Sie Vorstandsämter und Berechtigungen. Jedes Vorstandsamt gewährt automatisch Administratorrechte; das Entfernen des Amtes entzieht diesen Zugang, sofern Sie das Administrator-Kästchen danach nicht manuell erneut aktivieren.",
+permAdmin:"Administrator",permEvents:"Veranstaltungsverwaltung",permControl:"Einlasskontrolle",permissions:"Berechtigungen",
+demoAdmin:"Demonstrations-Administratorzugang aktivieren",needAdmin:"Dieser Bereich ist autorisierten Mitgliedern vorbehalten. Melden Sie sich mit einem Konto mit den erforderlichen Berechtigungen an.",
+contact:"Kontakt",copy:"Kopieren",copied:"Adresse kopiert.",legal:"Impressum",cgu:"Nutzungs- / Verkaufsbedingungen",privacy:"Datenschutz",headOffice:"Sitz",president:"Präsident und Veröffentlichungsleiter",toComplete:"noch zu ergänzen",
+errGeneric:"Ein Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",errAuth:"Anmeldung fehlgeschlagen: Prüfen Sie E-Mail-Adresse und Passwort.",accountCreated:"Ihr Konto wurde erstellt. Willkommen!",loggedIn:"Erfolgreich angemeldet. Willkommen!",saved:"Änderungen gespeichert.",eventSaved:"Veranstaltung gespeichert.",accessSaved:"Zugang aktualisiert.",
+limitNote:"Platzkontrolle: Die Verfügbarkeit wird vor dem Speichern im Browser geprüft, ohne Servertransaktion. Bei sehr hoher gleichzeitiger Nachfrage prüft die Verwaltung die Teilnehmerliste vor der Veranstaltung."}
+};
+Object.assign(T.fr,{simBadge:"Simulation locale",exampleNotOpen:"Exemple — réservation non ouverte",viewExample:"Voir l'exemple"});
+Object.assign(T.en,{simBadge:"Local simulation",exampleNotOpen:"Example — booking not open",viewExample:"View example"});
+Object.assign(T.es,{simBadge:"Simulación local",exampleNotOpen:"Ejemplo — reserva no abierta",viewExample:"Ver el ejemplo"});
+Object.assign(T.de,{simBadge:"Lokale Simulation",exampleNotOpen:"Beispiel — Reservierung nicht geöffnet",viewExample:"Beispiel ansehen"});
+var lang="fr";
+function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
+function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function fmtDate(iso){try{return new Intl.DateTimeFormat({fr:"fr-FR",en:"en-GB",es:"es-ES",de:"de-DE"}[lang],{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(iso));}catch(e){return iso;}}
+function fmtPrice(p){if(!p||Number(p)===0)return t("free");try{return new Intl.NumberFormat({fr:"fr-FR",en:"en-GB",es:"es-ES",de:"de-DE"}[lang],{style:"currency",currency:"EUR"}).format(Number(p));}catch(e){return p+" €";}}
+
+/* ---------- Événements d'exemple (source française, traduits) ---------- */
+function exampleEvents(){return [
+{id:"exemple-forum",exemple:true,statut:"ouvert",date:"2027-03-20T09:00",
+ titre:{fr:"Forum des associations partenaires",en:"Partner associations forum",es:"Foro de asociaciones asociadas",de:"Forum der Partnervereine"},
+ description:{fr:"Journée d'échanges entre associations du réseau : présentations, ateliers et rencontres. Date et lieu d'exemple, à remplacer par le vrai événement.",en:"A day of exchange between network associations: presentations, workshops and meetings. Example date and venue, to be replaced by the real event.",es:"Jornada de intercambio entre asociaciones de la red: presentaciones, talleres y encuentros. Fecha y lugar de ejemplo, a sustituir por el evento real.",de:"Austauschtag der Netzwerkvereine: Präsentationen, Workshops und Begegnungen. Beispieldatum und -ort, durch die echte Veranstaltung zu ersetzen."},
+ lieu:{fr:"Lieu d'exemple — à remplacer, Cholet",en:"Example venue — to be replaced, Cholet",es:"Lugar de ejemplo — a sustituir, Cholet",de:"Beispielort — zu ersetzen, Cholet"},
+ categories:[
+  {id:"c1",nom:{fr:"Entrée libre",en:"Free entry",es:"Entrada libre",de:"Freier Eintritt"},prix:0,placesTotal:200,placesRestantes:200,lienStripe:""},
+  {id:"c2",nom:{fr:"Pass soutien",en:"Support pass",es:"Pase de apoyo",de:"Unterstützerpass"},prix:10,placesTotal:50,placesRestantes:50,lienStripe:""}]},
+{id:"exemple-gala",exemple:true,statut:"ouvert",date:"2027-05-15T19:00",
+ titre:{fr:"Gala de solidarité",en:"Solidarity gala",es:"Gala solidaria",de:"Solidaritätsgala"},
+ description:{fr:"Soirée de solidarité au profit des actions du réseau, avec présentation des projets des associations membres. Date et lieu d'exemple, à remplacer.",en:"Solidarity evening in support of the network's actions, with presentations of member associations' projects. Example date and venue, to be replaced.",es:"Velada solidaria en apoyo de las acciones de la red, con presentación de los proyectos de las asociaciones miembros. Fecha y lugar de ejemplo, a sustituir.",de:"Solidaritätsabend zugunsten der Aktionen des Netzwerks mit Vorstellung der Projekte der Mitgliedsvereine. Beispieldatum und -ort, zu ersetzen."},
+ lieu:{fr:"Salle d'exemple — à remplacer",en:"Example hall — to be replaced",es:"Sala de ejemplo — a sustituir",de:"Beispielsaal — zu ersetzen"},
+ categories:[
+  {id:"c1",nom:{fr:"Entrée libre",en:"Free entry",es:"Entrada libre",de:"Freier Eintritt"},prix:0,placesTotal:120,placesRestantes:120,lienStripe:""},
+  {id:"c2",nom:{fr:"Billet solidaire",en:"Solidarity ticket",es:"Entrada solidaria",de:"Solidaritätsticket"},prix:20,placesTotal:80,placesRestantes:80,lienStripe:""}]},
+{id:"exemple-formation",exemple:true,statut:"ouvert",date:"2027-02-06T09:30",
+ titre:{fr:"Journée de formation des bénévoles",en:"Volunteer training day",es:"Jornada de formación de voluntarios",de:"Schulungstag für Ehrenamtliche"},
+ description:{fr:"Formation d'accueil des nouveaux bénévoles : présentation du réseau, des missions et des bonnes pratiques. Date et lieu d'exemple, à remplacer.",en:"Welcome training for new volunteers: presentation of the network, missions and good practices. Example date and venue, to be replaced.",es:"Formación de bienvenida para nuevos voluntarios: presentación de la red, de las misiones y de las buenas prácticas. Fecha y lugar de ejemplo, a sustituir.",de:"Einführungsschulung für neue Ehrenamtliche: Vorstellung des Netzwerks, der Aufgaben und bewährter Praktiken. Beispieldatum und -ort, zu ersetzen."},
+ lieu:{fr:"Lieu d'exemple — à remplacer, Cholet",en:"Example venue — to be replaced, Cholet",es:"Lugar de ejemplo — a sustituir, Cholet",de:"Beispielort — zu ersetzen, Cholet"},
+ categories:[
+  {id:"c1",nom:{fr:"Participant",en:"Participant",es:"Participante",de:"Teilnehmer"},prix:0,placesTotal:60,placesRestantes:60,lienStripe:""},
+  {id:"c2",nom:{fr:"Participant + repas (exemple)",en:"Participant + meal (example)",es:"Participante + comida (ejemplo)",de:"Teilnehmer + Essen (Beispiel)"},prix:5,placesTotal:40,placesRestantes:40,lienStripe:""}]}
+];}
+
+/* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:exampleEvents(),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null};
+var db=null,auth=null;
+function serviceReady(){return FIREBASE_READY||state.sim;}
+function isAdmin(u){return !!(u&&u.admin);}
+function can(u,perm){return !!(u&&(u.admin||(u.permissions&&u.permissions[perm])));}
+function findEvent(id){return state.events.filter(function(e){return e.id===id;})[0];}
+function totalLeft(ev){return ev.categories.reduce(function(s,c){return s+Number(c.placesRestantes||0);},0);}
+
+/* ---------- Navigation ---------- */
+function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;render();window.scrollTo(0,0);}
+function setLang(l){lang=l;document.documentElement.lang=l;render();}
+function renderChrome(){
+  document.getElementById("brandSub").textContent=t("sub");
+  document.getElementById("langs").innerHTML=["fr","en","es","de"].map(function(l){
+    return '<button type="button" aria-pressed="'+(lang===l)+'" onclick="setLang(\''+l+'\')">'+l.toUpperCase()+'</button>';}).join("");
+  var items=[["home",t("navHome")],["tickets",t("navTickets")],["account",t("navAccount")],["admin",t("navAdmin")]];
+  document.getElementById("mainNav").innerHTML=items.map(function(i){
+    var active=state.page===i[0]||(i[0]==="home"&&state.page==="event");
+    return '<button type="button" class="'+(active?"active":"")+'" onclick="go(\''+i[0]+'\')">'+esc(i[1])+'</button>';}).join("");
+  document.getElementById("foot").innerHTML=
+   '<div><strong>Global Alliance</strong><p>'+esc(t("sub"))+'</p><p>'+esc(t("headOffice"))+' : 51 rue Saint Pierre, 49300 Cholet</p><p>'+esc(t("president"))+' : Julien Flechet</p></div>'
+  +'<div><strong>'+esc(t("contact"))+'</strong><div class="copyrow"><input readonly value="'+CONTACT_EMAIL+'" aria-label="'+esc(t("email"))+'" id="contactEmail"><button type="button" class="btn gold small" onclick="copyEmail()">'+esc(t("copy"))+'</button></div><p id="copiedMsg" role="status"></p></div>'
+  +'<div><strong>Global Alliance</strong>'
+  +'<button type="button" class="link" onclick="go(\'legal\')">'+esc(t("legal"))+'</button>'
+  +'<button type="button" class="link" onclick="go(\'cgu\')">'+esc(t("cgu"))+'</button>'
+  +'<button type="button" class="link" onclick="go(\'privacy\')">'+esc(t("privacy"))+'</button></div>';
+}
+function copyEmail(){var el=document.getElementById("contactEmail");el.select();
+  function done(){document.getElementById("copiedMsg").textContent=t("copied");}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(CONTACT_EMAIL).then(done,function(){try{document.execCommand("copy");}catch(e){}done();});}
+  else{try{document.execCommand("copy");}catch(e){}done();}}
+function bannerHtml(){
+  if(FIREBASE_READY)return "";
+  if(state.sim)return '<div class="banner info"><p><strong>Simulation.</strong> '+esc(t("simOn"))+'</p><button type="button" class="btn ghost small" onclick="toggleSim(false)">'+esc(t("disableSim"))+'</button></div>';
+  return '<div class="banner warn"><p>'+esc(t("unavailable"))+'</p><button type="button" class="btn gold small" onclick="toggleSim(true)">'+esc(t("enableSim"))+'</button></div>';
+}
+function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=exampleEvents();}render();}
+function msgHtml(){return state.msg?'<p class="msg '+state.msg.type+'" role="status">'+esc(state.msg.text)+'</p>':"";}
+
+/* ---------- Pages ---------- */
+function eventCard(ev){
+  var left=totalLeft(ev),closed=ev.statut!=="ouvert";
+  return '<article class="card">'
+  +(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span>':"")
+  +'<h3>'+esc(loc(ev.titre))+'</h3>'
+  +'<div class="meta"><span>'+esc(fmtDate(ev.date))+'</span><span>'+esc(loc(ev.lieu))+'</span></div>'
+  +'<p>'+esc(loc(ev.description))+'</p>'
+  +'<ul class="cats">'+ev.categories.map(function(c){
+      return '<li><span>'+esc(loc(c.nom))+'</span><strong>'+esc(fmtPrice(c.prix))+'</strong></li>';}).join("")+'</ul>'
+  +'<div class="meta"><span class="badge '+(closed||!serviceReady()?"closed":(left===0?"closed":"open"))+'">'+esc(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):(left===0?t("full"):t("open"))))+'</span>'
+  +'<span>'+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</span></div>'
+  +'<button type="button" class="btn" onclick="go(\'event\',\''+ev.id+'\')">'+esc(serviceReady()?t("details"):t("viewExample"))+'</button></article>';
+}
+function homeHtml(){
+  return '<section class="hero"><h1>'+esc(t("heroT"))+'</h1><p>'+esc(t("heroP"))+'</p></section>'
+  +bannerHtml()+msgHtml()
+  +'<h2>'+esc(t("events"))+'</h2><p class="lead">'+esc(t("eventsLead"))+'</p>'
+  +'<div class="grid">'+state.events.map(eventCard).join("")+'</div>';
+}
+function eventHtml(){
+  var ev=findEvent(state.eventId);if(!ev)return homeHtml();
+  var closed=ev.statut!=="ouvert";
+  var cats=ev.categories.map(function(c){
+    var paid=Number(c.prix)>0,stripe=paid&&c.lienStripe&&/^https:\/\//.test(c.lienStripe);
+    var left=Number(c.placesRestantes||0);
+    var action="";
+    if(closed)action='<button type="button" class="btn" disabled>'+esc(t("closed"))+'</button>';
+    else if(left<=0)action='<button type="button" class="btn" disabled>'+esc(t("full"))+'</button>';
+    else if(!serviceReady())action='<button type="button" class="btn" disabled>'+esc(t("reserve"))+'</button>';
+    else if(!state.user)action='<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
+    else if(stripe)action='<a class="btn gold" href="'+esc(c.lienStripe)+'" target="_blank" rel="noopener noreferrer">'+esc(t("pay"))+' — '+esc(fmtPrice(c.prix))+'</a>';
+    else action='<form onsubmit="return reserve(event,\''+ev.id+'\',\''+c.id+'\')"><label>'+esc(t("quantity"))
+      +'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="1" required></label>'
+      +'<button type="submit" class="btn gold">'+esc(t("reserve"))+'</button></form>';
+    return '<div class="panel"><h3>'+esc(loc(c.nom))+'</h3>'
+      +'<p><strong>'+esc(t("price"))+' : '+esc(fmtPrice(c.prix))+'</strong> · '+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</p>'
+      +'<p class="hint">'+esc(stripe?t("payNote"):(paid?t("paidNoStripe"):t("freeNote")))+'</p>'+action+'</div>';
+  }).join("");
+  return '<button type="button" class="btn ghost small" onclick="go(\'home\')">'+esc(t("back"))+'</button>'
+  +'<div style="height:16px"></div>'+bannerHtml()+msgHtml()
+  +(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span><div style="height:10px"></div>':"")
+  +'<h1 class="page">'+esc(loc(ev.titre))+'</h1>'
+  +'<div class="meta" style="margin-bottom:14px"><span><strong>'+esc(t("date"))+' :</strong> '+esc(fmtDate(ev.date))+'</span>'
+  +'<span><strong>'+esc(t("place"))+' :</strong> '+esc(loc(ev.lieu))+'</span>'
+  +'<span class="badge '+(closed||!serviceReady()?"closed":"open")+'">'+esc(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):t("open")))+'</span></div>'
+  +'<p class="lead">'+esc(loc(ev.description))+'</p>'
+  +(!state.user&&serviceReady()&&!closed?'<p class="msg warn">'+esc(t("needAccount"))+'</p>':"")
+  +'<h2>'+esc(t("categories"))+'</h2><div class="grid">'+cats+'</div>';
+}
+function statusLabel(s){return s==="Entré"?t("entered"):(s==="Annulé"?t("cancelled"):t("reserved"));}
+function ticketHtml(b){
+  /* Contenu QR en ASCII sans accents : encodage fiable par la librairie locale. */
+  var qrText=("Global Alliance | "+b.numero+" | "+b.evenementTitre+" | "+b.categorie+" | x"+b.quantite+" | "+b.statut+(b.exemple?" | EXEMPLE":""))
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g,"");
+  return '<article class="ticket"><div>'
+  +(b.exemple?'<span class="badge">'+esc(t("example"))+'</span><div style="height:8px"></div>':"")
+  +'<h3>'+esc(b.evenementTitre)+'</h3>'
+  +'<p>'+esc(t("category"))+' : '+esc(b.categorie)+' · '+esc(t("quantity"))+' : '+b.quantite+'</p>'
+  +'<p>'+esc(t("ticketNo"))+' : <strong>'+esc(b.numero)+'</strong></p>'
+  +'<p>'+esc(t("status"))+' : <span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></p>'
+  +(b.statut==="Réservé"?'<button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button>':"")
+  +'</div><div class="qrbox"><div class="qr" data-text="'+esc(qrText)+'"></div><div class="num">'+esc(b.numero)+'</div></div></article>';
+}
+function ticketsHtml(){
+  var mine=state.user?state.billets.filter(function(b){return b.userId===state.user.id;}):[];
+  return '<h1 class="page">'+esc(t("myTickets"))+'</h1><p class="lead">'+esc(t("myTicketsLead"))+'</p>'
+  +bannerHtml()+msgHtml()
+  +(!state.user?'<div class="panel"><p>'+esc(t("needAccount"))+'</p><button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button></div>'
+    :(mine.length?mine.map(ticketHtml).join(""):'<div class="panel"><p>'+esc(t("noTickets"))+'</p><button type="button" class="btn" onclick="go(\'home\')">'+esc(t("navHome"))+'</button></div>'));
+}
+function accountHtml(){
+  var u=state.user;
+  var body="";
+  if(u){
+    body='<div class="panel"><h2>'+esc(t("welcome"))+' '+esc(u.prenom+" "+u.nom)+'</h2>'
+    +'<p>'+esc(t("poste"))+' : <strong>'+esc(u.poste||t("noPoste"))+'</strong> · '+esc(u.admin?t("adminYes"):t("member"))+'</p>'
+    +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
+    +'<button type="button" class="btn ghost" onclick="logout()">'+esc(t("logout"))+'</button> '
+    +'<button type="button" class="btn" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button></div>';
+  }else{
+    body='<div class="two"><div class="panel"><h2>'+esc(t("register"))+'</h2>'
+    +'<form onsubmit="return register(event)">'
+    +'<label>'+esc(t("firstName"))+'<input name="prenom" autocomplete="given-name" required></label>'
+    +'<label>'+esc(t("lastName"))+'<input name="nom" autocomplete="family-name" required></label>'
+    +'<label>'+esc(t("email"))+'<input name="email" type="email" autocomplete="email" required></label>'
+    +'<label>'+esc(t("password"))+'<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>'
+    +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
+    +'<button type="submit" class="btn gold" '+(serviceReady()?"":"disabled")+'>'+esc(t("register"))+'</button></form></div>'
+    +'<div class="panel"><h2>'+esc(t("login"))+'</h2>'
+    +'<form onsubmit="return login(event)">'
+    +'<label>'+esc(t("email"))+'<input name="email" type="email" autocomplete="email" required></label>'
+    +'<label>'+esc(t("password"))+'<input name="password" type="password" autocomplete="current-password" required></label>'
+    +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
+    +'<button type="submit" class="btn" '+(serviceReady()?"":"disabled")+'>'+esc(t("login"))+'</button></form></div></div>';
+  }
+  return '<h1 class="page">'+esc(t("account"))+'</h1><div style="height:14px"></div>'+bannerHtml()+msgHtml()+body;
+}
+/* ---------- Administration ---------- */
+function adminHtml(){
+  var u=state.user;
+  var head='<h1 class="page">'+esc(t("admin"))+'</h1><p class="lead">'+esc(t("adminLead"))+'</p>'+bannerHtml()+msgHtml();
+  if(!u)return head+'<div class="panel"><p>'+esc(t("needAccount"))+'</p><button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button></div>';
+  if(!can(u,"evenements")&&!can(u,"controle")){
+    return head+'<div class="panel"><p>'+esc(t("needAdmin"))+'</p>'
+    +(state.sim?'<button type="button" class="btn gold" onclick="demoAdmin()">'+esc(t("demoAdmin"))+'</button>':"")+'</div>';
+  }
+  var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
+  if(isAdmin(u))tabs.push(["members",t("tabMembers")]);
+  var tabBar='<div class="tabs">'+tabs.map(function(x){
+    return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
+  var body="";
+  if(state.adminTab==="events")body=can(u,"evenements")?adminEventsHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
+  else if(state.adminTab==="participants")body=adminParticipantsHtml();
+  else if(state.adminTab==="control")body=can(u,"controle")?adminControlHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
+  else if(state.adminTab==="members"&&isAdmin(u))body=adminMembersHtml();
+  else body=adminEventsHtml();
+  return head+tabBar+body+'<p class="hint">'+esc(t("limitNote"))+'</p>';
+}
+function demoAdmin(){
+  if(!state.user)return;
+  state.user.admin=true;syncUser(state.user);render();
+}
+function syncUser(u){
+  var i=state.users.findIndex(function(x){return x.id===u.id;});
+  if(i>=0)state.users[i]=u;else state.users.push(u);
+}
+function adminEventsHtml(){
+  var list=state.events.map(function(ev){
+    return '<div class="rowline"><p>'+(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span> ':"")
+    +'<strong>'+esc(loc(ev.titre))+'</strong><br><span class="hint">'+esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+' · '
+    +esc(ev.statut==="ouvert"?t("open"):t("closed"))+' · '+totalLeft(ev)+' '+esc(t("seatsLeft"))+'</span></p>'
+    +'<span><button type="button" class="btn ghost small" onclick="editEvent(\''+ev.id+'\')">'+esc(t("editEvent"))+'</button> '
+    +(ev.statut==="ouvert"
+      ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
+      :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+    +'</span></div>';}).join("");
+  return '<div class="panel"><h2>'+esc(t("tabEvents"))+'</h2>'+list
+  +'<button type="button" class="btn gold" onclick="editEvent(null)">'+esc(t("newEvent"))+'</button></div>'
+  +'<div class="panel"><p class="hint">'+esc(t("stripeAdminNote"))+'</p></div>'
+  +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
+}
+function editEvent(id){state.editId=id;render();var f=document.getElementById("eventForm");if(f)f.scrollIntoView({behavior:"smooth"});}
+function catRowHtml(c,i){
+  c=c||{nom:"",prix:0,placesTotal:50,placesRestantes:50,lienStripe:""};
+  return '<div class="catrow" data-catrow>'
+  +'<label>'+esc(t("catName"))+'<input name="catNom" value="'+esc(loc(c.nom))+'" required></label>'
+  +'<label>'+esc(t("price"))+' (€)<input name="catPrix" type="number" min="0" step="0.01" value="'+Number(c.prix||0)+'"></label>'
+  +'<label>'+esc(t("seatsTotal"))+'<input name="catTotal" type="number" min="0" value="'+Number(c.placesTotal||0)+'"></label>'
+  +'<label>'+esc(t("seatsRemaining"))+'<input name="catRest" type="number" min="0" value="'+Number(c.placesRestantes||0)+'"></label>'
+  +'<label>'+esc(t("stripeLink"))+'<input name="catStripe" type="url" placeholder="https://buy.stripe.com/…" value="'+esc(c.lienStripe||"")+'"></label>'
+  +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-catrow]\').remove()">'+esc(t("removeCat"))+'</button></div>';
+}
+function eventFormHtml(){
+  var ev=state.editId?findEvent(state.editId):null;
+  var cats=ev?ev.categories:[{nom:"Entrée libre",prix:0,placesTotal:50,placesRestantes:50,lienStripe:""}];
+  return '<div class="panel" id="eventForm"><h2>'+esc(ev?t("editEvent"):t("newEvent"))+'</h2>'
+  +'<form onsubmit="return saveEvent(event)">'
+  +'<label>'+esc(t("title"))+'<input name="titre" required value="'+esc(ev?loc(ev.titre):"")+'"></label>'
+  +'<label>'+esc(t("description"))+'<textarea name="description" required>'+esc(ev?loc(ev.description):"")+'</textarea></label>'
+  +'<label>'+esc(t("date"))+'<input name="date" type="datetime-local" required value="'+esc(ev?String(ev.date).slice(0,16):"")+'"></label>'
+  +'<label>'+esc(t("place"))+'<input name="lieu" required value="'+esc(ev?loc(ev.lieu):"")+'"></label>'
+  +'<label>'+esc(t("statut"))+'<select name="statut"><option value="ouvert"'+(ev&&ev.statut==="ouvert"?" selected":"")+'>'+esc(t("open"))+'</option>'
+  +'<option value="fermé"'+(ev&&ev.statut!=="ouvert"?" selected":"")+'>'+esc(t("closed"))+'</option></select></label>'
+  +'<label class="check"><input type="checkbox" name="exemple" '+(ev&&ev.exemple?"checked":"")+'> '+esc(t("isExample"))+'</label>'
+  +'<h3>'+esc(t("categories"))+'</h3><div id="catRows" style="display:grid;gap:12px">'+cats.map(catRowHtml).join("")+'</div>'
+  +'<button type="button" class="btn ghost" onclick="addCatRow()">'+esc(t("addCat"))+'</button>'
+  +'<p class="hint">'+esc(t("stripeAdminNote"))+'</p>'
+  +'<button type="submit" class="btn gold">'+esc(t("save"))+'</button></form></div>';
+}
+function addCatRow(){var d=document.createElement("div");d.innerHTML=catRowHtml(null,0);document.getElementById("catRows").appendChild(d.firstChild);}
+function saveEvent(e){
+  e.preventDefault();var f=e.target;
+  var rows=[].slice.call(f.querySelectorAll("[data-catrow]"));
+  if(!rows.length)return false;
+  var cats=rows.map(function(r,i){return{
+    id:"c"+(i+1)+"-"+Date.now().toString(36),
+    nom:r.querySelector("[name=catNom]").value.trim(),
+    prix:Number(r.querySelector("[name=catPrix]").value||0),
+    placesTotal:Number(r.querySelector("[name=catTotal]").value||0),
+    placesRestantes:Number(r.querySelector("[name=catRest]").value||0),
+    lienStripe:r.querySelector("[name=catStripe]").value.trim()};});
+  var data={titre:f.titre.value.trim(),description:f.description.value.trim(),date:f.date.value,
+    lieu:f.lieu.value.trim(),statut:f.statut.value,exemple:f.exemple.checked,categories:cats};
+  var finish=function(){state.msg={type:"ok",text:t("eventSaved")};state.editId=false;render();};
+  if(FIREBASE_READY&&db){
+    var p=state.editId?db.collection("evenements").doc(state.editId).set(data,{merge:true})
+                      :db.collection("evenements").add(data);
+    p.then(function(){loadEventsFirestore().then(finish);}).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  }else{
+    if(state.editId){var ev=findEvent(state.editId);Object.assign(ev,data);}
+    else{data.id="ev-"+Date.now().toString(36);state.events.push(data);}
+    finish();
+  }
+  return false;
+}
+function setEventStatus(id,statut){
+  var done=function(){var ev=findEvent(id);if(ev)ev.statut=statut;state.msg={type:"ok",text:t("saved")};render();};
+  if(FIREBASE_READY&&db){db.collection("evenements").doc(id).update({statut:statut}).then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});}
+  else done();
+}
+function holderName(userId){
+  var u=state.users.filter(function(x){return x.id===userId;})[0];
+  return u?(u.prenom+" "+u.nom):"—";
+}
+function adminParticipantsHtml(){
+  var sel=state.participantsEvent||(state.events[0]&&state.events[0].id);
+  var list=state.billets.filter(function(b){return b.evenementId===sel;});
+  return '<div class="panel"><h2>'+esc(t("participants"))+'</h2>'
+  +'<label>'+esc(t("chooseEvent"))+'<select onchange="state.participantsEvent=this.value;render()">'
+  +state.events.map(function(ev){return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'+esc(loc(ev.titre))+(ev.exemple?" ("+esc(t("example"))+")":"")+'</option>';}).join("")
+  +'</select></label><div style="height:16px"></div>'
+  +(list.length?list.map(function(b){
+      return '<div class="rowline"><p><strong>'+esc(holderName(b.userId))+'</strong><br><span class="hint">'
+      +esc(b.categorie)+' · x'+b.quantite+' · '+esc(b.numero)+'</span></p>'
+      +'<span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></div>';}).join("")
+    :'<p>'+esc(t("noParticipants"))+'</p>')
+  +'</div>';
+}
+function adminControlHtml(){
+  return '<div class="panel"><h2>'+esc(t("control"))+'</h2><p class="lead">'+esc(t("controlLead"))+'</p>'
+  +(state.controlMsg?'<p class="msg '+state.controlMsg.type+'" role="status">'+esc(state.controlMsg.text)+'</p>':"")
+  +'<form onsubmit="return checkEntry(event)"><label>'+esc(t("enterNumber"))
+  +'<input name="numero" required autocomplete="off" placeholder="GA-XXXXXX" style="text-transform:uppercase"></label>'
+  +'<button type="submit" class="btn gold">'+esc(t("check"))+'</button></form></div>';
+}
+function checkEntry(e){
+  e.preventDefault();
+  var numero=e.target.numero.value.trim().toUpperCase();
+  var apply=function(b){
+    if(!b)state.controlMsg={type:"bad",text:t("entryUnknown")};
+    else if(b.statut==="Entré")state.controlMsg={type:"bad",text:t("entryUsed")+" ("+b.numero+")"};
+    else if(b.statut==="Annulé")state.controlMsg={type:"bad",text:t("entryCancelled")+" ("+b.numero+")"};
+    else{
+      b.statut="Entré";b.entreLe=new Date().toISOString();
+      state.controlMsg={type:"ok",text:t("entryOk")+" "+b.evenementTitre+" · "+b.categorie+" · x"+b.quantite+" ("+b.numero+")"};
+      if(FIREBASE_READY&&db)db.collection("billets").doc(b.id).update({statut:"Entré",entreLe:b.entreLe}).catch(function(){});
+    }
+    render();
+  };
+  var local=state.billets.filter(function(b){return b.numero.toUpperCase()===numero;})[0];
+  if(local||!FIREBASE_READY||!db){apply(local||null);return false;}
+  db.collection("billets").where("numero","==",numero).limit(1).get().then(function(snap){
+    if(snap.empty){apply(null);return;}
+    var doc=snap.docs[0],b=Object.assign({id:doc.id},doc.data());
+    state.billets.push(b);apply(b);
+  }).catch(function(){state.controlMsg={type:"bad",text:t("errGeneric")};render();});
+  return false;
+}
+function adminMembersHtml(){
+  var rows=state.users.map(function(u){
+    var perms=u.permissions||{};
+    return '<div class="rowline" style="align-items:flex-start"><div style="flex:1 1 300px">'
+    +'<p><strong>'+esc(u.prenom+" "+u.nom)+'</strong></p>'
+    +'<label>'+esc(t("poste"))+'<select onchange="setPoste(\''+u.id+'\',this.value)">'
+    +'<option value="">'+esc(t("noPoste"))+'</option>'
+    +POSTES.map(function(p){return '<option value="'+esc(p)+'"'+(u.poste===p?" selected":"")+'>'+esc(p)+'</option>';}).join("")
+    +'</select></label>'
+    +'<label class="check"><input type="checkbox" '+(u.admin?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'admin\',this.checked)"> '+esc(t("permAdmin"))+'</label>'
+    +'<label class="check"><input type="checkbox" '+(perms.evenements?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'evenements\',this.checked)"> '+esc(t("permEvents"))+'</label>'
+    +'<label class="check"><input type="checkbox" '+(perms.controle?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'controle\',this.checked)"> '+esc(t("permControl"))+'</label>'
+    +'</div></div>';}).join("");
+  return '<div class="panel"><h2>'+esc(t("members"))+'</h2><p class="lead">'+esc(t("membersLead"))+'</p>'+rows+'</div>';
+}
+function persistUser(u){
+  syncUser(u);
+  if(state.user&&state.user.id===u.id)state.user=u;
+  if(FIREBASE_READY&&db)db.collection("users").doc(u.id).set(
+    {prenom:u.prenom,nom:u.nom,admin:!!u.admin,permissions:u.permissions||{},poste:u.poste||""},{merge:true}).catch(function(){});
+  state.msg={type:"ok",text:t("accessSaved")};render();
+}
+function setPoste(id,poste){
+  var u=state.users.filter(function(x){return x.id===id;})[0];if(!u)return;
+  u.poste=poste;
+  /* Poste du bureau = permission administrateur automatique.
+     Retrait du poste = accès retiré (recoche manuelle possible ensuite). */
+  u.admin=POSTES.indexOf(poste)>=0;
+  persistUser(u);
+}
+function setPerm(id,perm,val){
+  var u=state.users.filter(function(x){return x.id===id;})[0];if(!u)return;
+  if(perm==="admin")u.admin=val;
+  else{u.permissions=u.permissions||{};u.permissions[perm]=val;}
+  persistUser(u);
+}
+
+/* ---------- Pages légales (séparées) ---------- */
+var LEGAL={
+legal:{fr:["Mentions légales",[
+"Éditeur du site : Global Alliance, Super Confédération Internationale Faîtière. Siège social : 51 rue Saint Pierre, 49300 Cholet.",
+"Président et directeur de la publication : Julien Flechet.",
+"Contact : association.globalalliance@gmail.com (adresse à copier depuis le pied de page).",
+"Numéro RNA : à compléter. Numéro SIRET : à compléter. Téléphone : à compléter.",
+"Hébergeur du site : à compléter (nom, adresse et téléphone de l'hébergeur).",
+"Les événements présentés comme « Événement d'exemple » sont fictifs : ils servent uniquement à présenter le fonctionnement de la billetterie et ne correspondent à aucune manifestation réelle."]],
+en:["Legal notice",[
+"Site publisher: Global Alliance, International Umbrella Super-Confederation. Registered office: 51 rue Saint Pierre, 49300 Cholet, France.",
+"President and publication director: Julien Flechet.",
+"Contact: association.globalalliance@gmail.com (copy the address from the footer).",
+"RNA number: to be completed. SIRET number: to be completed. Telephone: to be completed.",
+"Site host: to be completed (host name, address and telephone).",
+"Events shown as “Example event” are fictitious: they only demonstrate how ticketing works and do not correspond to any real event."]],
+es:["Aviso legal",[
+"Editor del sitio: Global Alliance, Superconfederación Internacional. Sede social: 51 rue Saint Pierre, 49300 Cholet, Francia.",
+"Presidente y director de publicación: Julien Flechet.",
+"Contacto: association.globalalliance@gmail.com (copie la dirección desde el pie de página).",
+"Número RNA: por completar. Número SIRET: por completar. Teléfono: por completar.",
+"Alojamiento del sitio: por completar (nombre, dirección y teléfono del proveedor).",
+"Los eventos indicados como «Evento de ejemplo» son ficticios: solo muestran el funcionamiento de la taquilla y no corresponden a ningún evento real."]],
+de:["Impressum",[
+"Herausgeber: Global Alliance, Internationale Dach-Superkonföderation. Sitz: 51 rue Saint Pierre, 49300 Cholet, Frankreich.",
+"Präsident und Veröffentlichungsleiter: Julien Flechet.",
+"Kontakt: association.globalalliance@gmail.com (Adresse aus der Fußzeile kopieren).",
+"RNA-Nummer: noch zu ergänzen. SIRET-Nummer: noch zu ergänzen. Telefon: noch zu ergänzen.",
+"Hosting: noch zu ergänzen (Name, Anschrift und Telefon des Hosters).",
+"Als „Beispielveranstaltung“ gekennzeichnete Veranstaltungen sind fiktiv: Sie zeigen nur die Funktionsweise des Ticketshops und entsprechen keiner echten Veranstaltung."]]},
+cgu:{fr:["Conditions générales d'utilisation et de vente",[
+"Objet : la présente billetterie permet de réserver des places pour les événements organisés par Global Alliance ou ses associations membres. La création d'un compte est nécessaire pour réserver.",
+"Réservations gratuites : tant que le paiement en ligne n'est pas activé, toutes les réservations sont gratuites, y compris pour les catégories dont le prix est affiché à titre d'information. Aucun encaissement n'est effectué sur ce site.",
+"Paiement Stripe : lorsqu'une catégorie payante dispose d'un lien de paiement Stripe renseigné par l'administration, le bouton « Payer » redirige vers la page de paiement sécurisée de Stripe. Le billet n'est confirmé qu'après le paiement. Les conditions de remboursement applicables seront précisées ici avant l'activation du paiement : à compléter.",
+"Billet et QR code : chaque réservation génère un billet portant un numéro unique et un QR code, à présenter à l'entrée. Un billet déjà utilisé ou annulé ne donne plus accès à l'événement.",
+"Annulation : vous pouvez annuler un billet non utilisé depuis « Mes billets » ; ses places sont alors libérées. L'administration peut clore les réservations d'un événement à tout moment, notamment lorsque la jauge est atteinte.",
+"Places limitées : le nombre de places restantes est décompté à chaque réservation et libéré à chaque annulation. La vérification s'effectue côté navigateur, sans transaction serveur ; en cas d'affluence simultanée exceptionnelle, l'administration vérifiera la liste des participants.",
+"Événements d'exemple : ils ne donnent lieu à aucune manifestation réelle et leurs billets, clairement étiquetés, ne sont pas valables pour un événement réel."]],
+en:["Terms of use and sale",[
+"Purpose: this ticketing service lets you book seats for events organised by Global Alliance or its member associations. An account is required to book.",
+"Free bookings: while online payment is not enabled, all bookings are free, including categories whose price is shown for information. No payment is taken on this site.",
+"Stripe payment: when a paid category has a Stripe payment link entered by the administration, the “Pay” button redirects to Stripe's secure payment page. The ticket is only confirmed after payment. Applicable refund terms will be specified here before payment is enabled: to be completed.",
+"Ticket and QR code: each booking generates a ticket with a unique number and a QR code, to present at the entrance. A ticket already used or cancelled no longer grants access.",
+"Cancellation: you may cancel an unused ticket from “My tickets”; its seats are then released. The administration may close bookings for an event at any time, in particular when capacity is reached.",
+"Limited seats: remaining seats are deducted with each booking and released with each cancellation. Checking takes place in the browser, without a server transaction; in exceptional simultaneous demand, the administration will check the participant list.",
+"Example events: they do not correspond to any real event and their clearly labelled tickets are not valid for a real event."]],
+es:["Condiciones generales de uso y de venta",[
+"Objeto: esta taquilla permite reservar plazas para los eventos organizados por Global Alliance o sus asociaciones miembros. Es necesario crear una cuenta para reservar.",
+"Reservas gratuitas: mientras el pago en línea no esté activado, todas las reservas son gratuitas, incluidas las categorías cuyo precio se muestra a título informativo. En este sitio no se realiza ningún cobro.",
+"Pago mediante Stripe: cuando una categoría de pago dispone de un enlace de pago de Stripe introducido por la administración, el botón «Pagar» redirige a la página de pago segura de Stripe. La entrada solo se confirma tras el pago. Las condiciones de reembolso aplicables se precisarán aquí antes de activar el pago: por completar.",
+"Entrada y código QR: cada reserva genera una entrada con un número único y un código QR, que debe presentarse en el acceso. Una entrada ya utilizada o cancelada ya no da acceso al evento.",
+"Cancelación: puede cancelar una entrada no utilizada desde «Mis entradas»; sus plazas se liberan entonces. La administración puede cerrar las reservas de un evento en cualquier momento, en particular al alcanzarse el aforo.",
+"Plazas limitadas: las plazas restantes se descuentan con cada reserva y se liberan con cada cancelación. La comprobación se realiza en el navegador, sin transacción en el servidor; en caso de demanda simultánea excepcional, la administración revisará la lista de participantes.",
+"Eventos de ejemplo: no corresponden a ningún evento real y sus entradas, claramente etiquetadas, no son válidas para un evento real."]],
+de:["Nutzungs- und Verkaufsbedingungen",[
+"Zweck: Dieser Ticketshop ermöglicht die Reservierung von Plätzen für Veranstaltungen der Global Alliance oder ihrer Mitgliedsvereine. Zur Reservierung ist ein Konto erforderlich.",
+"Kostenlose Reservierungen: Solange die Online-Zahlung nicht aktiviert ist, sind alle Reservierungen kostenlos, auch für Kategorien, deren Preis nur zur Information angezeigt wird. Auf dieser Seite erfolgt keine Zahlung.",
+"Zahlung über Stripe: Hat eine kostenpflichtige Kategorie einen von der Verwaltung eingetragenen Stripe-Zahlungslink, führt die Schaltfläche „Bezahlen“ zur sicheren Zahlungsseite von Stripe. Das Ticket wird erst nach der Zahlung bestätigt. Die geltenden Erstattungsbedingungen werden hier vor Aktivierung der Zahlung angegeben: noch zu ergänzen.",
+"Ticket und QR-Code: Jede Reservierung erstellt ein Ticket mit eindeutiger Nummer und QR-Code, das am Eingang vorzuzeigen ist. Ein bereits verwendetes oder storniertes Ticket gewährt keinen Zutritt mehr.",
+"Stornierung: Sie können ein ungenutztes Ticket unter „Meine Tickets“ stornieren; die Plätze werden dann freigegeben. Die Verwaltung kann die Reservierungen jederzeit schließen, insbesondere bei Erreichen der Kapazität.",
+"Begrenzte Plätze: Übrige Plätze werden bei jeder Reservierung abgezogen und bei jeder Stornierung freigegeben. Die Prüfung erfolgt im Browser, ohne Servertransaktion; bei außergewöhnlicher gleichzeitiger Nachfrage prüft die Verwaltung die Teilnehmerliste.",
+"Beispielveranstaltungen: Sie entsprechen keiner echten Veranstaltung, und ihre klar gekennzeichneten Tickets sind für echte Veranstaltungen nicht gültig."]]},
+privacy:{fr:["Politique de confidentialité",[
+"Données de compte : prénom et nom sont enregistrés pour identifier vos billets et la liste des participants. Votre adresse e-mail sert uniquement à votre connexion : elle n'est jamais stockée dans notre base de données ni affichée publiquement.",
+"Données de réservation : événement, catégorie, quantité, numéro de billet et statut (Réservé, Entré, Annulé) sont conservés pour gérer les places et le contrôle des entrées.",
+"Accès : la liste des participants n'est visible que par les membres autorisés de l'administration. Vos billets ne sont visibles que par vous et par l'administration.",
+"Paiement : aucun paiement n'est traité sur ce site pour le moment. Si Stripe est activé ultérieurement, vos données de carte seront traitées directement par Stripe et ne transiteront jamais par ce site.",
+"Vos droits : pour exercer vos droits d'accès, de rectification ou de suppression, contactez l'association à l'adresse indiquée en pied de page. Durée de conservation détaillée : à compléter.",
+"Simulation locale : lorsqu'elle est activée, aucune donnée n'est enregistrée ni transmise ; tout reste dans votre navigateur et disparaît à la fermeture de la page."]],
+en:["Privacy policy",[
+"Account data: first and last name are stored to identify your tickets and the participant list. Your email address is used only for signing in: it is never stored in our database nor displayed publicly.",
+"Booking data: event, category, quantity, ticket number and status (Booked, Checked in, Cancelled) are kept to manage seats and entry control.",
+"Access: the participant list is visible only to authorised administration members. Your tickets are visible only to you and to the administration.",
+"Payment: no payment is processed on this site for now. If Stripe is enabled later, your card data will be processed directly by Stripe and will never pass through this site.",
+"Your rights: to exercise your rights of access, rectification or deletion, contact the association at the address shown in the footer. Detailed retention period: to be completed.",
+"Local simulation: when enabled, no data is stored or transmitted; everything stays in your browser and disappears when the page is closed."]],
+es:["Política de privacidad",[
+"Datos de cuenta: el nombre y el apellido se guardan para identificar sus entradas y la lista de participantes. Su correo electrónico se utiliza únicamente para iniciar sesión: nunca se almacena en nuestra base de datos ni se muestra públicamente.",
+"Datos de reserva: evento, categoría, cantidad, número de entrada y estado (Reservada, Acceso registrado, Cancelada) se conservan para gestionar las plazas y el control de accesos.",
+"Acceso: la lista de participantes solo es visible para los miembros autorizados de la administración. Sus entradas solo son visibles para usted y para la administración.",
+"Pago: por el momento no se procesa ningún pago en este sitio. Si Stripe se activa más adelante, los datos de su tarjeta serán tratados directamente por Stripe y nunca pasarán por este sitio.",
+"Sus derechos: para ejercer sus derechos de acceso, rectificación o supresión, contacte con la asociación en la dirección indicada en el pie de página. Plazo de conservación detallado: por completar.",
+"Simulación local: cuando está activada, no se guarda ni se transmite ningún dato; todo permanece en su navegador y desaparece al cerrar la página."]],
+de:["Datenschutzerklärung",[
+"Kontodaten: Vor- und Nachname werden gespeichert, um Ihre Tickets und die Teilnehmerliste zuzuordnen. Ihre E-Mail-Adresse dient ausschließlich zur Anmeldung: Sie wird niemals in unserer Datenbank gespeichert oder öffentlich angezeigt.",
+"Reservierungsdaten: Veranstaltung, Kategorie, Anzahl, Ticketnummer und Status (Reserviert, Eingecheckt, Storniert) werden zur Platzverwaltung und Einlasskontrolle aufbewahrt.",
+"Zugriff: Die Teilnehmerliste ist nur für autorisierte Verwaltungsmitglieder sichtbar. Ihre Tickets sind nur für Sie und die Verwaltung sichtbar.",
+"Zahlung: Derzeit wird auf dieser Seite keine Zahlung abgewickelt. Wird Stripe später aktiviert, werden Ihre Kartendaten direkt von Stripe verarbeitet und gelangen niemals über diese Seite.",
+"Ihre Rechte: Zur Ausübung Ihrer Rechte auf Auskunft, Berichtigung oder Löschung wenden Sie sich an den Verein unter der in der Fußzeile angegebenen Adresse. Genaue Aufbewahrungsdauer: noch zu ergänzen.",
+"Lokale Simulation: Ist sie aktiviert, werden keine Daten gespeichert oder übertragen; alles bleibt in Ihrem Browser und verschwindet beim Schließen der Seite."]]}
+};
+function legalHtml(kind){
+  var data=(LEGAL[kind][lang]||LEGAL[kind].fr);
+  return '<article class="panel legal"><h1 class="page">'+esc(data[0])+'</h1>'
+  +data[1].map(function(p){return '<p>'+esc(p)+'</p>';}).join("")
+  +'<p><strong>Global Alliance</strong> — '+esc(t("headOffice"))+' : 51 rue Saint Pierre, 49300 Cholet<br>'
+  +esc(t("president"))+' : Julien Flechet</p></article>';
+}
+
+/* ---------- Comptes, réservations, annulations ---------- */
+function newNumero(){
+  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",n="";
+  do{n="GA-";for(var i=0;i<6;i++)n+=chars[Math.floor(Math.random()*chars.length)];}
+  while(state.billets.some(function(b){return b.numero===n;}));
+  return n;
+}
+function register(e){
+  e.preventDefault();var f=e.target;
+  var prenom=f.prenom.value.trim(),nom=f.nom.value.trim(),email=f.email.value.trim(),pw=f.password.value;
+  if(FIREBASE_READY&&auth){
+    auth.createUserWithEmailAndPassword(email,pw).then(function(cred){
+      var u={id:cred.user.uid,prenom:prenom,nom:nom,admin:false,permissions:{evenements:false,controle:false},poste:""};
+      return db.collection("users").doc(u.id).set({prenom:prenom,nom:nom,admin:false,permissions:u.permissions,poste:""})
+        .then(function(){state.user=u;syncUser(u);state.msg={type:"ok",text:t("accountCreated")};go("home");});
+    }).catch(function(){state.msg={type:"bad",text:t("errAuth")};render();});
+    return false;
+  }
+  if(state.users.some(function(u){return u._email===email;})){state.msg={type:"bad",text:t("errAuth")};render();return false;}
+  var u={id:"sim-"+Date.now().toString(36),prenom:prenom,nom:nom,admin:false,permissions:{evenements:false,controle:false},poste:"",_email:email,_pw:pw};
+  state.users.push(u);state.user=u;state.msg={type:"ok",text:t("accountCreated")};go("home");
+  return false;
+}
+function login(e){
+  e.preventDefault();var f=e.target,email=f.email.value.trim(),pw=f.password.value;
+  if(FIREBASE_READY&&auth){
+    auth.signInWithEmailAndPassword(email,pw).then(function(){
+      state.msg={type:"ok",text:t("loggedIn")};go("home");
+    }).catch(function(){state.msg={type:"bad",text:t("errAuth")};render();});
+    return false;
+  }
+  var u=state.users.filter(function(x){return x._email===email&&x._pw===pw;})[0];
+  if(!u){state.msg={type:"bad",text:t("errAuth")};render();return false;}
+  state.user=u;state.msg={type:"ok",text:t("loggedIn")};go("home");
+  return false;
+}
+function logout(){
+  if(FIREBASE_READY&&auth)auth.signOut().catch(function(){});
+  state.user=null;go("home");
+}
+function reserve(e,eventId,catId){
+  e.preventDefault();
+  var ev=findEvent(eventId);if(!ev||!state.user)return false;
+  var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return false;
+  var qte=Math.max(1,parseInt(e.target.qte.value,10)||1);
+  if(qte>Number(cat.placesRestantes||0)){state.msg={type:"bad",text:t("notEnough")};render();return false;}
+  var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
+    userId:state.user.id,evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
+    categorie:loc(cat.nom),quantite:qte,numero:newNumero(),statut:"Réservé",creeLe:new Date().toISOString()};
+  var applyLocal=function(){
+    cat.placesRestantes=Number(cat.placesRestantes)-qte;
+    state.billets.push(billet);
+    state.msg={type:"ok",text:t("reservedOk")};go("tickets");
+  };
+  if(FIREBASE_READY&&db){
+    var ref=db.collection("evenements").doc(ev.id);
+    db.runTransaction(function(tx){
+      return tx.get(ref).then(function(doc){
+        if(doc.exists){
+          var cats=doc.data().categories||[];
+          var idx=cats.findIndex(function(c){return c.id===catId;});
+          if(idx<0||Number(cats[idx].placesRestantes||0)<qte)throw new Error("places");
+          cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
+          tx.update(ref,{categories:cats});
+        }
+        tx.set(db.collection("billets").doc(billet.id),{
+          userId:billet.userId,evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
+          exemple:billet.exemple,categorie:billet.categorie,quantite:billet.quantite,
+          numero:billet.numero,statut:billet.statut,creeLe:billet.creeLe});
+      });
+    }).then(applyLocal).catch(function(err){
+      state.msg={type:"bad",text:err&&err.message==="places"?t("notEnough"):t("errGeneric")};render();});
+    return false;
+  }
+  applyLocal();
+  return false;
+}
+function cancelTicket(id){
+  var b=state.billets.filter(function(x){return x.id===id;})[0];
+  if(!b||b.statut!=="Réservé")return;
+  var applyLocal=function(){
+    b.statut="Annulé";
+    var ev=findEvent(b.evenementId);
+    if(ev){var cat=ev.categories.filter(function(c){return loc(c.nom)===b.categorie;})[0];
+      if(cat)cat.placesRestantes=Math.min(Number(cat.placesTotal||0),Number(cat.placesRestantes||0)+b.quantite);}
+    state.msg={type:"ok",text:t("cancelOk")};render();
+  };
+  if(FIREBASE_READY&&db){
+    db.collection("billets").doc(id).update({statut:"Annulé"}).then(function(){
+      var ev=findEvent(b.evenementId);
+      if(ev&&!ev.exemple){
+        var cats=ev.categories.map(function(c){
+          var copy=Object.assign({},c);
+          if(loc(c.nom)===b.categorie)copy.placesRestantes=Math.min(Number(c.placesTotal||0),Number(c.placesRestantes||0)+b.quantite);
+          return copy;});
+        db.collection("evenements").doc(ev.id).update({categories:cats}).catch(function(){});
+      }
+      applyLocal();
+    }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return;
+  }
+  applyLocal();
+}
+
+/* ---------- Rendu + QR codes locaux ---------- */
+function render(){
+  renderChrome();
+  var app=document.getElementById("app"),html="";
+  if(state.page==="home")html=homeHtml();
+  else if(state.page==="event")html=eventHtml();
+  else if(state.page==="tickets")html=ticketsHtml();
+  else if(state.page==="account")html=accountHtml();
+  else if(state.page==="admin")html=adminHtml();
+  else if(state.page==="legal")html=legalHtml("legal");
+  else if(state.page==="cgu")html=legalHtml("cgu");
+  else if(state.page==="privacy")html=legalHtml("privacy");
+  else html=homeHtml();
+  app.innerHTML=html;
+  /* QR codes générés localement dans le navigateur : aucune donnée
+     n'est envoyée à un service externe. */
+  [].slice.call(app.querySelectorAll(".qr")).forEach(function(el){
+    if(window.QRCode){try{new QRCode(el,{text:el.getAttribute("data-text"),width:160,height:160,correctLevel:QRCode.CorrectLevel.M});return;}catch(err){}}
+    el.textContent=el.getAttribute("data-text");
+  });
+}
+
+/* ---------- Branchement Firebase (quand la configuration sera renseignée) ---------- */
+function loadEventsFirestore(){
+  if(!db)return Promise.resolve();
+  return db.collection("evenements").get().then(function(snap){
+    if(!snap.empty){
+      state.events=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    }
+  }).catch(function(){});
+}
+function loadDataFirestore(uid){
+  if(!db)return;
+  loadEventsFirestore().then(function(){render();});
+  db.collection("billets").where("userId","==",uid).get().then(function(snap){
+    snap.docs.forEach(function(d){
+      if(!state.billets.some(function(b){return b.id===d.id;}))
+        state.billets.push(Object.assign({id:d.id},d.data()));});
+    render();
+  }).catch(function(){});
+  db.collection("users").get().then(function(snap){
+    state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    if(state.user){var me=state.users.filter(function(u){return u.id===state.user.id;})[0];if(me)state.user=me;}
+    render();
+  }).catch(function(){});
+  db.collection("billets").get().then(function(snap){
+    snap.docs.forEach(function(d){
+      if(!state.billets.some(function(b){return b.id===d.id;}))
+        state.billets.push(Object.assign({id:d.id},d.data()));});
+    render();
+  }).catch(function(){});
+}
+state.editId=false;
+render();
+if(FIREBASE_READY&&window.firebase){
+  try{
+    firebase.initializeApp(firebaseConfig);
+    auth=firebase.auth();db=firebase.firestore();
+    loadEventsFirestore().then(function(){render();});
+    auth.onAuthStateChanged(function(user){
+      if(user){
+        db.collection("users").doc(user.uid).get().then(function(doc){
+          var data=doc.exists?doc.data():{prenom:"",nom:"",admin:false,permissions:{},poste:""};
+          state.user=Object.assign({id:user.uid},data);
+          syncUser(state.user);loadDataFirestore(user.uid);render();
+        }).catch(function(){render();});
+      }else{state.user=null;render();}
+    });
+  }catch(err){/* service indisponible : les exemples restent affichés en lecture */}
+}
+</script>
+</body>
+</html>
