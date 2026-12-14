@@ -62,6 +62,16 @@ h3{margin:0 0 6px;font-size:17px}
 @media(prefers-color-scheme:dark){.btn{background:var(--navy2);border-color:var(--navy2)}}
 .btn:hover{filter:brightness(1.15)}
 .btn.gold{background:var(--gold);border-color:var(--gold);color:#1c1607}
+.btn.light{background:transparent;color:#fff;border-color:rgba(255,255,255,.65)}
+.hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;position:relative;z-index:1}
+.badge.pending{background:var(--warnbg);color:var(--warn);border-color:var(--warn)}
+.badge.refused{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.choice{grid-template-columns:1fr}}
+.choice label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;background:var(--surface2)}
+.choice input{width:20px;height:20px;flex:0 0 20px;min-height:20px}
+.assocbox{background:linear-gradient(135deg,var(--surface),var(--surface2));border:1px solid var(--gold);border-radius:18px;padding:26px;margin:26px 0}
+.assocbox p{color:var(--muted);max-width:760px}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
 .btn.small{padding:7px 13px;min-height:40px;font-size:14px}
@@ -128,11 +138,25 @@ footer.site p{margin:0 0 6px;font-size:14px}
    Configuration du projet branchée : comptes et réservations réelles
    actifs via Firebase Auth et Firestore.
    Collections Firestore :
-     users      { prenom, nom, admin, permissions:{evenements,controle}, poste }
+     users      { typeCompte:"participant"|"association", prenom, nom,
+                  nomAssociation, rnaSiret, adresse, ville, domaine, contact,
+                  presentation, admin,
+                  permissions:{evenements,controle,confiance}, poste }
+                  (« confiance » : association autorisée par l'admin à
+                  publier ses événements directement, sans validation.)
      evenements { titre, description, date, lieu, statut, exemple,
+                  proprietaireId, organisateurNom,
+                  statutValidation:"publié"|"en attente"|"refusé",
                   categories:[{id,nom,prix,placesTotal,placesRestantes,lienStripe}] }
-     billets    { userId, evenementId, evenementTitre, categorie, quantite,
-                  numero, statut:"Réservé"|"Entré"|"Annulé", creeLe, entreLe }
+     billets    { userId, titulaireNom, organisateurId, evenementId,
+                  evenementTitre, categorie, quantite, numero,
+                  statut:"Réservé"|"Entré"|"Annulé", creeLe, entreLe }
+   Règles Firestore à publier : voir le bloc « RÈGLES FIRESTORE » en fin
+   de ce commentaire d'en-tête dans le rapport de livraison ; résumé :
+   aucune auto-promotion (admin/permissions/poste/confiance réservés à
+   l'admin), événement d'association créé avec proprietaireId = son uid
+   et statutValidation conforme à sa confiance, billets lisibles par le
+   participant, l'association organisatrice et l'admin/contrôle.
    L'adresse e-mail sert uniquement à la connexion (Firebase Auth) :
    elle n'est jamais stockée dans Firestore ni affichée publiquement.
    Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
@@ -290,6 +314,10 @@ Object.assign(T.fr,{simBadge:"Simulation locale",exampleNotOpen:"Exemple — ré
 Object.assign(T.en,{simBadge:"Local simulation",exampleNotOpen:"Example — booking not open",viewExample:"View example"});
 Object.assign(T.es,{simBadge:"Simulación local",exampleNotOpen:"Ejemplo — reserva no abierta",viewExample:"Ver el ejemplo"});
 Object.assign(T.de,{simBadge:"Lokale Simulation",exampleNotOpen:"Beispiel — Reservierung nicht geöffnet",viewExample:"Beispiel ansehen"});
+Object.assign(T.fr,{navOrganizer:"Proposer un événement",navMyAssoc:"Mon association",registerAssoc:"Inscrire mon association",assocSectionT:"Vous êtes une association ?",assocSectionP:"Inscrivez votre association et proposez vos événements sur la billetterie Global Alliance : catégories de billets, liste des participants et contrôle des entrées par QR code. Les événements des associations de confiance sont publiés directement ; les autres sont validés par l'administration Global Alliance avant publication.",accountType:"Type de compte",participant:"Participant",association:"Association",assocName:"Nom de l'association",rnaSiret:"Numéro RNA ou SIRET (facultatif)",address:"Adresse",city:"Ville",domain:"Domaine d'activité",contactName:"Nom du contact",presentation:"Présentation de l'association",trusted:"Association de confiance",notTrusted:"Validation par Global Alliance",trustedNote:"Votre association est de confiance : vos événements sont publiés directement, sans attendre de validation.",pendingNote:"Vos événements sont transmis à l'administration Global Alliance pour validation avant publication. Une fois la confiance accordée par l'admin, ils seront publiés directement.",validationPending:"En attente de validation",validationPublished:"Publié",validationRefused:"Refusé",validate:"Valider et publier",refuse:"Refuser",pendingEvents:"Événements en attente de validation",noPending:"Aucun événement en attente de validation.",myAssocEvents:"Mes événements",noMyEvents:"Votre association n'a pas encore proposé d'événement.",organizedBy:"Organisé par",eventPendingMsg:"Événement transmis : il sera publié après validation par l'administration Global Alliance.",eventPublishedMsg:"Événement publié : il est visible dans la liste des événements.",permTrust:"Association de confiance (publication directe)",organizerLead:"Créez les événements de votre association, suivez vos participants et contrôlez les entrées de vos événements.",organizerNeedLogin:"Connectez-vous avec le compte de votre association pour proposer un événement. Pas encore de compte association ? Inscrivez votre association ci-dessous.",organizerNeedAssoc:"Votre compte actuel est un compte participant. Pour proposer des événements, inscrivez votre association avec un compte association (une autre adresse e-mail si besoin), ou contactez Global Alliance.",createMyEvent:"Créer un événement pour mon association",entryNotYours:"Billet refusé : ce billet ne concerne pas un événement de votre association.",assocAccount:"Compte association",participantAccount:"Compte participant",validationDone:"Décision enregistrée.",domainHint:"Ex. : solidarité, culture, sport, jeunesse…"});
+Object.assign(T.en,{navOrganizer:"Propose an event",navMyAssoc:"My association",registerAssoc:"Register my association",assocSectionT:"Are you an association?",assocSectionP:"Register your association and propose your events on the Global Alliance ticketing service: ticket categories, participant list and QR-code entry control. Events from trusted associations are published directly; others are approved by the Global Alliance administration before publication.",accountType:"Account type",participant:"Participant",association:"Association",assocName:"Association name",rnaSiret:"RNA or SIRET number (optional)",address:"Address",city:"City",domain:"Field of activity",contactName:"Contact name",presentation:"About the association",trusted:"Trusted association",notTrusted:"Approval by Global Alliance",trustedNote:"Your association is trusted: your events are published directly, without waiting for approval.",pendingNote:"Your events are sent to the Global Alliance administration for approval before publication. Once trust is granted by the admin, they will be published directly.",validationPending:"Awaiting approval",validationPublished:"Published",validationRefused:"Refused",validate:"Approve and publish",refuse:"Refuse",pendingEvents:"Events awaiting approval",noPending:"No events awaiting approval.",myAssocEvents:"My events",noMyEvents:"Your association has not proposed any event yet.",organizedBy:"Organised by",eventPendingMsg:"Event submitted: it will be published after approval by the Global Alliance administration.",eventPublishedMsg:"Event published: it is visible in the event list.",permTrust:"Trusted association (direct publication)",organizerLead:"Create your association's events, follow your participants and control entry to your events.",organizerNeedLogin:"Sign in with your association account to propose an event. No association account yet? Register your association below.",organizerNeedAssoc:"Your current account is a participant account. To propose events, register your association with an association account (another email address if needed), or contact Global Alliance.",createMyEvent:"Create an event for my association",entryNotYours:"Ticket refused: this ticket is not for one of your association's events.",assocAccount:"Association account",participantAccount:"Participant account",validationDone:"Decision saved.",domainHint:"E.g.: solidarity, culture, sport, youth…"});
+Object.assign(T.es,{navOrganizer:"Proponer un evento",navMyAssoc:"Mi asociación",registerAssoc:"Inscribir mi asociación",assocSectionT:"¿Es usted una asociación?",assocSectionP:"Inscriba su asociación y proponga sus eventos en la taquilla de Global Alliance: categorías de entradas, lista de participantes y control de accesos con código QR. Los eventos de las asociaciones de confianza se publican directamente; los demás son validados por la administración de Global Alliance antes de su publicación.",accountType:"Tipo de cuenta",participant:"Participante",association:"Asociación",assocName:"Nombre de la asociación",rnaSiret:"Número RNA o SIRET (opcional)",address:"Dirección",city:"Ciudad",domain:"Ámbito de actividad",contactName:"Nombre del contacto",presentation:"Presentación de la asociación",trusted:"Asociación de confianza",notTrusted:"Validación por Global Alliance",trustedNote:"Su asociación es de confianza: sus eventos se publican directamente, sin esperar validación.",pendingNote:"Sus eventos se envían a la administración de Global Alliance para su validación antes de publicarse. Una vez que el administrador conceda la confianza, se publicarán directamente.",validationPending:"En espera de validación",validationPublished:"Publicado",validationRefused:"Rechazado",validate:"Validar y publicar",refuse:"Rechazar",pendingEvents:"Eventos en espera de validación",noPending:"Ningún evento en espera de validación.",myAssocEvents:"Mis eventos",noMyEvents:"Su asociación aún no ha propuesto ningún evento.",organizedBy:"Organizado por",eventPendingMsg:"Evento enviado: se publicará tras la validación de la administración de Global Alliance.",eventPublishedMsg:"Evento publicado: es visible en la lista de eventos.",permTrust:"Asociación de confianza (publicación directa)",organizerLead:"Cree los eventos de su asociación, siga a sus participantes y controle los accesos a sus eventos.",organizerNeedLogin:"Inicie sesión con la cuenta de su asociación para proponer un evento. ¿Aún no tiene cuenta de asociación? Inscriba su asociación a continuación.",organizerNeedAssoc:"Su cuenta actual es una cuenta de participante. Para proponer eventos, inscriba su asociación con una cuenta de asociación (otro correo si es necesario) o contacte con Global Alliance.",createMyEvent:"Crear un evento para mi asociación",entryNotYours:"Entrada rechazada: esta entrada no corresponde a un evento de su asociación.",assocAccount:"Cuenta de asociación",participantAccount:"Cuenta de participante",validationDone:"Decisión registrada.",domainHint:"Ej.: solidaridad, cultura, deporte, juventud…"});
+Object.assign(T.de,{navOrganizer:"Veranstaltung vorschlagen",navMyAssoc:"Mein Verein",registerAssoc:"Meinen Verein registrieren",assocSectionT:"Sind Sie ein Verein?",assocSectionP:"Registrieren Sie Ihren Verein und schlagen Sie Ihre Veranstaltungen im Ticketshop der Global Alliance vor: Ticketkategorien, Teilnehmerliste und Einlasskontrolle per QR-Code. Veranstaltungen vertrauenswürdiger Vereine werden direkt veröffentlicht; andere werden vor der Veröffentlichung von der Verwaltung der Global Alliance freigegeben.",accountType:"Kontotyp",participant:"Teilnehmer",association:"Verein",assocName:"Name des Vereins",rnaSiret:"RNA- oder SIRET-Nummer (optional)",address:"Adresse",city:"Stadt",domain:"Tätigkeitsbereich",contactName:"Name der Kontaktperson",presentation:"Vorstellung des Vereins",trusted:"Vertrauenswürdiger Verein",notTrusted:"Freigabe durch Global Alliance",trustedNote:"Ihr Verein ist vertrauenswürdig: Ihre Veranstaltungen werden direkt veröffentlicht, ohne auf eine Freigabe zu warten.",pendingNote:"Ihre Veranstaltungen werden vor der Veröffentlichung zur Freigabe an die Verwaltung der Global Alliance übermittelt. Sobald der Admin Vertrauen gewährt, werden sie direkt veröffentlicht.",validationPending:"Wartet auf Freigabe",validationPublished:"Veröffentlicht",validationRefused:"Abgelehnt",validate:"Freigeben und veröffentlichen",refuse:"Ablehnen",pendingEvents:"Veranstaltungen, die auf Freigabe warten",noPending:"Keine Veranstaltungen warten auf Freigabe.",myAssocEvents:"Meine Veranstaltungen",noMyEvents:"Ihr Verein hat noch keine Veranstaltung vorgeschlagen.",organizedBy:"Veranstaltet von",eventPendingMsg:"Veranstaltung übermittelt: Sie wird nach Freigabe durch die Verwaltung der Global Alliance veröffentlicht.",eventPublishedMsg:"Veranstaltung veröffentlicht: Sie ist in der Veranstaltungsliste sichtbar.",permTrust:"Vertrauenswürdiger Verein (direkte Veröffentlichung)",organizerLead:"Erstellen Sie die Veranstaltungen Ihres Vereins, verfolgen Sie Ihre Teilnehmer und kontrollieren Sie den Einlass zu Ihren Veranstaltungen.",organizerNeedLogin:"Melden Sie sich mit dem Konto Ihres Vereins an, um eine Veranstaltung vorzuschlagen. Noch kein Vereinskonto? Registrieren Sie Ihren Verein unten.",organizerNeedAssoc:"Ihr aktuelles Konto ist ein Teilnehmerkonto. Um Veranstaltungen vorzuschlagen, registrieren Sie Ihren Verein mit einem Vereinskonto (ggf. andere E-Mail-Adresse) oder kontaktieren Sie die Global Alliance.",createMyEvent:"Veranstaltung für meinen Verein erstellen",entryNotYours:"Ticket abgelehnt: Dieses Ticket gilt nicht für eine Veranstaltung Ihres Vereins.",assocAccount:"Vereinskonto",participantAccount:"Teilnehmerkonto",validationDone:"Entscheidung gespeichert.",domainHint:"Z. B.: Solidarität, Kultur, Sport, Jugend…"});
 var lang="fr";
 function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
 function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
@@ -323,22 +351,35 @@ function exampleEvents(){return [
 ];}
 
 /* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
-var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:exampleEvents(),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null};
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:exampleEvents(),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events"};
 var db=null,auth=null;
 function serviceReady(){return FIREBASE_READY||state.sim;}
 function isAdmin(u){return !!(u&&u.admin);}
 function can(u,perm){return !!(u&&(u.admin||(u.permissions&&u.permissions[perm])));}
 function findEvent(id){return state.events.filter(function(e){return e.id===id;})[0];}
 function totalLeft(ev){return ev.categories.reduce(function(s,c){return s+Number(c.placesRestantes||0);},0);}
+function isAssoc(u){return !!(u&&u.typeCompte==="association");}
+function isTrusted(u){return !!(isAssoc(u)&&u.permissions&&u.permissions.confiance);}
+function displayName(u){if(!u)return "—";if(isAssoc(u))return u.nomAssociation||u.nom||"—";return ((u.prenom||"")+" "+(u.nom||"")).trim()||"—";}
+function validationOf(ev){return ev.statutValidation||"publié";}
+function isPublished(ev){return validationOf(ev)==="publié";}
+function visibleEvents(){return state.events.filter(isPublished);}
+function myEvents(){return state.user?state.events.filter(function(e){return e.proprietaireId===state.user.id;}):[];}
+function validationBadge(ev){var v=validationOf(ev);
+  if(v==="en attente")return '<span class="badge pending">'+esc(t("validationPending"))+'</span>';
+  if(v==="refusé")return '<span class="badge refused">'+esc(t("validationRefused"))+'</span>';
+  return '<span class="badge open">'+esc(t("validationPublished"))+'</span>';}
+function goRegisterAssoc(){state.regType="association";go("account");}
 
 /* ---------- Navigation ---------- */
-function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;render();window.scrollTo(0,0);}
+function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;state.editId=false;state.controlMsg=null;render();window.scrollTo(0,0);}
 function setLang(l){lang=l;document.documentElement.lang=l;render();}
 function renderChrome(){
   document.getElementById("brandSub").textContent=t("sub");
   document.getElementById("langs").innerHTML=["fr","en","es","de"].map(function(l){
     return '<button type="button" aria-pressed="'+(lang===l)+'" onclick="setLang(\''+l+'\')">'+l.toUpperCase()+'</button>';}).join("");
-  var items=[["home",t("navHome")],["tickets",t("navTickets")],["account",t("navAccount")],["admin",t("navAdmin")]];
+  var items=[["home",t("navHome")],["tickets",t("navTickets")],["account",t("navAccount")],
+    ["organizer",isAssoc(state.user)?t("navMyAssoc"):t("navOrganizer")],["admin",t("navAdmin")]];
   document.getElementById("mainNav").innerHTML=items.map(function(i){
     var active=state.page===i[0]||(i[0]==="home"&&state.page==="event");
     return '<button type="button" class="'+(active?"active":"")+'" onclick="go(\''+i[0]+'\')">'+esc(i[1])+'</button>';}).join("");
@@ -369,6 +410,7 @@ function eventCard(ev){
   +(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span>':"")
   +'<h3>'+esc(loc(ev.titre))+'</h3>'
   +'<div class="meta"><span>'+esc(fmtDate(ev.date))+'</span><span>'+esc(loc(ev.lieu))+'</span></div>'
+  +(ev.organisateurNom?'<p class="hint"><strong>'+esc(t("organizedBy"))+' : '+esc(ev.organisateurNom)+'</strong></p>':"")
   +'<p>'+esc(loc(ev.description))+'</p>'
   +'<ul class="cats">'+ev.categories.map(function(c){
       return '<li><span>'+esc(loc(c.nom))+'</span><strong>'+esc(fmtPrice(c.prix))+'</strong></li>';}).join("")+'</ul>'
@@ -377,19 +419,31 @@ function eventCard(ev){
   +'<button type="button" class="btn" onclick="go(\'event\',\''+ev.id+'\')">'+esc(serviceReady()?t("details"):t("viewExample"))+'</button></article>';
 }
 function homeHtml(){
-  return '<section class="hero"><h1>'+esc(t("heroT"))+'</h1><p>'+esc(t("heroP"))+'</p></section>'
+  return '<section class="hero"><h1>'+esc(t("heroT"))+'</h1><p>'+esc(t("heroP"))+'</p>'
+  +'<div class="actions"><button type="button" class="btn gold" onclick="go(\'organizer\')">'+esc(t("navOrganizer"))+'</button>'
+  +(isAssoc(state.user)
+      ?'<button type="button" class="btn light" onclick="go(\'organizer\')">'+esc(t("navMyAssoc"))+'</button>'
+      :'<button type="button" class="btn light" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button>')
+  +'</div></section>'
   +bannerHtml()+msgHtml()
   +'<h2>'+esc(t("events"))+'</h2><p class="lead">'+esc(t("eventsLead"))+'</p>'
-  +'<div class="grid">'+state.events.map(eventCard).join("")+'</div>';
+  +'<div class="grid">'+visibleEvents().map(eventCard).join("")+'</div>'
+  +'<section class="assocbox"><h2>'+esc(t("assocSectionT"))+'</h2><p>'+esc(t("assocSectionP"))+'</p>'
+  +'<div class="actions" style="display:flex;flex-wrap:wrap;gap:10px">'
+  +'<button type="button" class="btn gold" onclick="go(\'organizer\')">'+esc(t("navOrganizer"))+'</button>'
+  +(isAssoc(state.user)?"":'<button type="button" class="btn ghost" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button>')
+  +'</div></section>';
 }
 function eventHtml(){
   var ev=findEvent(state.eventId);if(!ev)return homeHtml();
+  if(!isPublished(ev)&&!(state.user&&(ev.proprietaireId===state.user.id||isAdmin(state.user))))return homeHtml();
   var closed=ev.statut!=="ouvert";
   var cats=ev.categories.map(function(c){
     var paid=Number(c.prix)>0,stripe=paid&&c.lienStripe&&/^https:\/\//.test(c.lienStripe);
     var left=Number(c.placesRestantes||0);
     var action="";
-    if(closed)action='<button type="button" class="btn" disabled>'+esc(t("closed"))+'</button>';
+    if(!isPublished(ev))action='<button type="button" class="btn" disabled>'+esc(t("validationPending"))+'</button>';
+    else if(closed)action='<button type="button" class="btn" disabled>'+esc(t("closed"))+'</button>';
     else if(left<=0)action='<button type="button" class="btn" disabled>'+esc(t("full"))+'</button>';
     else if(!serviceReady())action='<button type="button" class="btn" disabled>'+esc(t("reserve"))+'</button>';
     else if(!state.user)action='<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
@@ -408,6 +462,8 @@ function eventHtml(){
   +'<div class="meta" style="margin-bottom:14px"><span><strong>'+esc(t("date"))+' :</strong> '+esc(fmtDate(ev.date))+'</span>'
   +'<span><strong>'+esc(t("place"))+' :</strong> '+esc(loc(ev.lieu))+'</span>'
   +'<span class="badge '+(closed||!serviceReady()?"closed":"open")+'">'+esc(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):t("open")))+'</span></div>'
+  +(ev.organisateurNom?'<p><strong>'+esc(t("organizedBy"))+' : '+esc(ev.organisateurNom)+'</strong></p>':"")
+  +(!isPublished(ev)?'<p>'+validationBadge(ev)+'</p>':"")
   +'<p class="lead">'+esc(loc(ev.description))+'</p>'
   +(!state.user&&serviceReady()&&!closed?'<p class="msg warn">'+esc(t("needAccount"))+'</p>':"")
   +'<h2>'+esc(t("categories"))+'</h2><div class="grid">'+cats+'</div>';
@@ -433,20 +489,55 @@ function ticketsHtml(){
   +(!state.user?'<div class="panel"><p>'+esc(t("needAccount"))+'</p><button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button></div>'
     :(mine.length?mine.map(ticketHtml).join(""):'<div class="panel"><p>'+esc(t("noTickets"))+'</p><button type="button" class="btn" onclick="go(\'home\')">'+esc(t("navHome"))+'</button></div>'));
 }
+function setRegType(type){
+  state.regType=type;
+  var part=document.getElementById("regParticipant"),assoc=document.getElementById("regAssociation");
+  if(part)part.style.display=type==="participant"?"grid":"none";
+  if(assoc)assoc.style.display=type==="association"?"grid":"none";
+  [["prenom","nom"],["nomAssociation","adresse","ville","domaine","contact","presentation"]].forEach(function(names,i){
+    var on=(i===0&&type==="participant")||(i===1&&type==="association");
+    names.forEach(function(n){var el=document.querySelector('[name="'+n+'"]');if(el)el.required=on;});
+  });
+}
 function accountHtml(){
   var u=state.user;
   var body="";
   if(u){
-    body='<div class="panel"><h2>'+esc(t("welcome"))+' '+esc(u.prenom+" "+u.nom)+'</h2>'
-    +'<p>'+esc(t("poste"))+' : <strong>'+esc(u.poste||t("noPoste"))+'</strong> · '+esc(u.admin?t("adminYes"):t("member"))+'</p>'
+    body='<div class="panel"><h2>'+esc(t("welcome"))+' '+esc(displayName(u))+'</h2>'
+    +'<p><span class="badge '+(isAssoc(u)?"open":"")+'">'+esc(isAssoc(u)?t("assocAccount"):t("participantAccount"))+'</span>'
+    +(isAssoc(u)?' <span class="badge '+(isTrusted(u)?"open":"pending")+'">'+esc(isTrusted(u)?t("trusted"):t("notTrusted"))+'</span>':"")+'</p>'
+    +(isAssoc(u)
+      ?'<p>'+esc([u.adresse,u.ville].filter(Boolean).join(", "))+(u.domaine?' · '+esc(u.domaine):"")+'</p>'
+       +(u.contact?'<p>'+esc(t("contactName"))+' : <strong>'+esc(u.contact)+'</strong></p>':"")
+       +(u.rnaSiret?'<p class="hint">RNA / SIRET : '+esc(u.rnaSiret)+'</p>':"")
+       +(u.presentation?'<p>'+esc(u.presentation)+'</p>':"")
+       +'<p class="hint">'+esc(isTrusted(u)?t("trustedNote"):t("pendingNote"))+'</p>'
+      :'<p>'+esc(t("poste"))+' : <strong>'+esc(u.poste||t("noPoste"))+'</strong> · '+esc(u.admin?t("adminYes"):t("member"))+'</p>')
     +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
-    +'<button type="button" class="btn ghost" onclick="logout()">'+esc(t("logout"))+'</button> '
-    +'<button type="button" class="btn" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button></div>';
+    +'<div style="display:flex;flex-wrap:wrap;gap:10px">'
+    +(isAssoc(u)?'<button type="button" class="btn gold" onclick="go(\'organizer\')">'+esc(t("navOrganizer"))+'</button>':"")
+    +'<button type="button" class="btn" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button>'
+    +'<button type="button" class="btn ghost" onclick="logout()">'+esc(t("logout"))+'</button></div></div>';
   }else{
+    var rt=state.regType==="association"?"association":"participant";
     body='<div class="two"><div class="panel"><h2>'+esc(t("register"))+'</h2>'
     +'<form onsubmit="return register(event)">'
-    +'<label>'+esc(t("firstName"))+'<input name="prenom" autocomplete="given-name" required></label>'
-    +'<label>'+esc(t("lastName"))+'<input name="nom" autocomplete="family-name" required></label>'
+    +'<fieldset style="border:0;padding:0;margin:0;display:grid;gap:8px"><legend style="font-weight:700;margin-bottom:8px">'+esc(t("accountType"))+'</legend>'
+    +'<div class="choice">'
+    +'<label><input type="radio" name="typeCompte" value="participant" '+(rt==="participant"?"checked":"")+' onchange="setRegType(\'participant\')"> '+esc(t("participant"))+'</label>'
+    +'<label><input type="radio" name="typeCompte" value="association" '+(rt==="association"?"checked":"")+' onchange="setRegType(\'association\')"> '+esc(t("association"))+'</label>'
+    +'</div></fieldset>'
+    +'<div id="regParticipant" style="display:'+(rt==="participant"?"grid":"none")+';gap:14px">'
+    +'<label>'+esc(t("firstName"))+'<input name="prenom" autocomplete="given-name" '+(rt==="participant"?"required":"")+'></label>'
+    +'<label>'+esc(t("lastName"))+'<input name="nom" autocomplete="family-name" '+(rt==="participant"?"required":"")+'></label></div>'
+    +'<div id="regAssociation" style="display:'+(rt==="association"?"grid":"none")+';gap:14px">'
+    +'<label>'+esc(t("assocName"))+'<input name="nomAssociation" autocomplete="organization" '+(rt==="association"?"required":"")+'></label>'
+    +'<label>'+esc(t("rnaSiret"))+'<input name="rnaSiret"></label>'
+    +'<label>'+esc(t("address"))+'<input name="adresse" autocomplete="street-address" '+(rt==="association"?"required":"")+'></label>'
+    +'<label>'+esc(t("city"))+'<input name="ville" autocomplete="address-level2" '+(rt==="association"?"required":"")+'></label>'
+    +'<label>'+esc(t("domain"))+'<input name="domaine" placeholder="'+esc(t("domainHint"))+'" '+(rt==="association"?"required":"")+'></label>'
+    +'<label>'+esc(t("contactName"))+'<input name="contact" autocomplete="name" '+(rt==="association"?"required":"")+'></label>'
+    +'<label>'+esc(t("presentation"))+'<textarea name="presentation" '+(rt==="association"?"required":"")+'></textarea></label></div>'
     +'<label>'+esc(t("email"))+'<input name="email" type="email" autocomplete="email" required></label>'
     +'<label>'+esc(t("password"))+'<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>'
     +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
@@ -459,6 +550,52 @@ function accountHtml(){
     +'<button type="submit" class="btn" '+(serviceReady()?"":"disabled")+'>'+esc(t("login"))+'</button></form></div></div>';
   }
   return '<h1 class="page">'+esc(t("account"))+'</h1><div style="height:14px"></div>'+bannerHtml()+msgHtml()+body;
+}
+/* ---------- Espace association organisatrice ---------- */
+function organizerHtml(){
+  var u=state.user;
+  var head='<h1 class="page">'+esc(isAssoc(u)?t("navMyAssoc"):t("navOrganizer"))+'</h1>'
+    +'<p class="lead">'+esc(t("organizerLead"))+'</p>'+bannerHtml()+msgHtml();
+  if(!u){
+    return head+'<div class="panel"><p>'+esc(t("organizerNeedLogin"))+'</p>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:10px">'
+    +'<button type="button" class="btn gold" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button>'
+    +'<button type="button" class="btn ghost" onclick="go(\'account\')">'+esc(t("login"))+'</button></div></div>'
+    +'<section class="assocbox"><h2>'+esc(t("assocSectionT"))+'</h2><p>'+esc(t("assocSectionP"))+'</p></section>';
+  }
+  if(!isAssoc(u)){
+    return head+'<div class="panel"><p>'+esc(t("organizerNeedAssoc"))+'</p>'
+    +'<button type="button" class="btn gold" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button></div>';
+  }
+  var tabs=[["events",t("myAssocEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
+  var tabBar='<div class="tabs">'+tabs.map(function(x){
+    return '<button type="button" class="'+(state.orgTab===x[0]?"active":"")+'" onclick="state.orgTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
+  var status='<div class="panel"><h2>'+esc(displayName(u))+'</h2>'
+    +'<p><span class="badge '+(isTrusted(u)?"open":"pending")+'">'+esc(isTrusted(u)?t("trusted"):t("notTrusted"))+'</span></p>'
+    +'<p class="hint">'+esc(isTrusted(u)?t("trustedNote"):t("pendingNote"))+'</p>'
+    +'<button type="button" class="btn gold" onclick="editEvent(null)">'+esc(t("createMyEvent"))+'</button></div>';
+  var body="";
+  if(state.orgTab==="participants")body=participantsHtml(myEvents());
+  else if(state.orgTab==="control")body=controlHtml();
+  else{
+    var mine=myEvents();
+    body='<div class="panel"><h2>'+esc(t("myAssocEvents"))+'</h2>'
+    +(mine.length?mine.map(function(ev){
+        return '<div class="rowline"><p><strong>'+esc(loc(ev.titre))+'</strong> '+validationBadge(ev)
+        +'<br><span class="hint">'+esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+' · '
+        +esc(ev.statut==="ouvert"?t("open"):t("closed"))+' · '+totalLeft(ev)+' '+esc(t("seatsLeft"))+'</span></p>'
+        +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+        +'<button type="button" class="btn ghost small" onclick="go(\'event\',\''+ev.id+'\')">'+esc(t("details"))+'</button>'
+        +'<button type="button" class="btn ghost small" onclick="editEvent(\''+ev.id+'\')">'+esc(t("editEvent"))+'</button>'
+        +(ev.statut==="ouvert"
+          ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
+          :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+        +'</span></div>';}).join("")
+      :'<p>'+esc(t("noMyEvents"))+'</p>')
+    +'</div>'
+    +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
+  }
+  return head+status+tabBar+body;
 }
 /* ---------- Administration ---------- */
 function adminHtml(){
@@ -490,21 +627,34 @@ function syncUser(u){
   if(i>=0)state.users[i]=u;else state.users.push(u);
 }
 function adminEventsHtml(){
+  var pending=state.events.filter(function(ev){return validationOf(ev)==="en attente";});
+  var pendingHtml=isAdmin(state.user)?'<div class="panel"><h2>'+esc(t("pendingEvents"))+' ('+pending.length+')</h2>'
+    +(pending.length?pending.map(function(ev){
+        return '<div class="rowline"><p><strong>'+esc(loc(ev.titre))+'</strong> '+validationBadge(ev)
+        +'<br><span class="hint">'+esc(t("organizedBy"))+' : '+esc(ev.organisateurNom||"—")+' · '
+        +esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+'</span><br>'+esc(loc(ev.description))+'</p>'
+        +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+        +'<button type="button" class="btn gold small" onclick="validateEvent(\''+ev.id+'\',\'publié\')">'+esc(t("validate"))+'</button>'
+        +'<button type="button" class="btn danger small" onclick="validateEvent(\''+ev.id+'\',\'refusé\')">'+esc(t("refuse"))+'</button>'
+        +'</span></div>';}).join("")
+      :'<p>'+esc(t("noPending"))+'</p>')+'</div>':"";
   var list=state.events.map(function(ev){
     return '<div class="rowline"><p>'+(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span> ':"")
-    +'<strong>'+esc(loc(ev.titre))+'</strong><br><span class="hint">'+esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+' · '
+    +'<strong>'+esc(loc(ev.titre))+'</strong> '+validationBadge(ev)
+    +'<br><span class="hint">'+(ev.organisateurNom?esc(t("organizedBy"))+' : '+esc(ev.organisateurNom)+' · ':"")
+    +esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+' · '
     +esc(ev.statut==="ouvert"?t("open"):t("closed"))+' · '+totalLeft(ev)+' '+esc(t("seatsLeft"))+'</span></p>'
     +'<span><button type="button" class="btn ghost small" onclick="editEvent(\''+ev.id+'\')">'+esc(t("editEvent"))+'</button> '
     +(ev.statut==="ouvert"
       ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
       :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
     +'</span></div>';}).join("");
-  return '<div class="panel"><h2>'+esc(t("tabEvents"))+'</h2>'+list
+  return pendingHtml+'<div class="panel"><h2>'+esc(t("tabEvents"))+'</h2>'+list
   +'<button type="button" class="btn gold" onclick="editEvent(null)">'+esc(t("newEvent"))+'</button></div>'
   +'<div class="panel"><p class="hint">'+esc(t("stripeAdminNote"))+'</p></div>'
   +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
 }
-function editEvent(id){state.editId=id;render();var f=document.getElementById("eventForm");if(f)f.scrollIntoView({behavior:"smooth"});}
+function editEvent(id){state.editId=id;state.orgTab="events";render();var f=document.getElementById("eventForm");if(f)f.scrollIntoView({behavior:"smooth"});}
 function catRowHtml(c,i){
   c=c||{nom:"",prix:0,placesTotal:50,placesRestantes:50,lienStripe:""};
   return '<div class="catrow" data-catrow>'
@@ -526,7 +676,8 @@ function eventFormHtml(){
   +'<label>'+esc(t("place"))+'<input name="lieu" required value="'+esc(ev?loc(ev.lieu):"")+'"></label>'
   +'<label>'+esc(t("statut"))+'<select name="statut"><option value="ouvert"'+(ev&&ev.statut==="ouvert"?" selected":"")+'>'+esc(t("open"))+'</option>'
   +'<option value="fermé"'+(ev&&ev.statut!=="ouvert"?" selected":"")+'>'+esc(t("closed"))+'</option></select></label>'
-  +'<label class="check"><input type="checkbox" name="exemple" '+(ev&&ev.exemple?"checked":"")+'> '+esc(t("isExample"))+'</label>'
+  +(can(state.user,"evenements")?'<label class="check"><input type="checkbox" name="exemple" '+(ev&&ev.exemple?"checked":"")+'> '+esc(t("isExample"))+'</label>':"")
+  +(isAssoc(state.user)&&!isAdmin(state.user)?'<p class="msg '+(isTrusted(state.user)?"ok":"warn")+'">'+esc(isTrusted(state.user)?t("trustedNote"):t("pendingNote"))+'</p>':"")
   +'<h3>'+esc(t("categories"))+'</h3><div id="catRows" style="display:grid;gap:12px">'+cats.map(catRowHtml).join("")+'</div>'
   +'<button type="button" class="btn ghost" onclick="addCatRow()">'+esc(t("addCat"))+'</button>'
   +'<p class="hint">'+esc(t("stripeAdminNote"))+'</p>'
@@ -544,9 +695,19 @@ function saveEvent(e){
     placesTotal:Number(r.querySelector("[name=catTotal]").value||0),
     placesRestantes:Number(r.querySelector("[name=catRest]").value||0),
     lienStripe:r.querySelector("[name=catStripe]").value.trim()};});
+  var existing=state.editId?findEvent(state.editId):null;
+  var u=state.user;
+  var validation;
+  if(isAdmin(u)||can(u,"evenements"))validation=existing?validationOf(existing):"publié";
+  else if(isTrusted(u))validation="publié";
+  else validation="en attente";
   var data={titre:f.titre.value.trim(),description:f.description.value.trim(),date:f.date.value,
-    lieu:f.lieu.value.trim(),statut:f.statut.value,exemple:f.exemple.checked,categories:cats};
-  var finish=function(){state.msg={type:"ok",text:t("eventSaved")};state.editId=false;render();};
+    lieu:f.lieu.value.trim(),statut:f.statut.value,
+    exemple:can(u,"evenements")?!!(f.exemple&&f.exemple.checked):!!(existing&&existing.exemple),
+    proprietaireId:existing?(existing.proprietaireId||""):(u?u.id:""),
+    organisateurNom:existing?(existing.organisateurNom||""):(isAssoc(u)?displayName(u):"Global Alliance"),
+    statutValidation:validation,categories:cats};
+  var finish=function(){state.msg={type:"ok",text:validation==="en attente"?t("eventPendingMsg"):t("eventPublishedMsg")};state.editId=false;render();};
   if(FIREBASE_READY&&db){
     var p=state.editId?db.collection("evenements").doc(state.editId).set(data,{merge:true})
                       :db.collection("evenements").add(data);
@@ -563,36 +724,50 @@ function setEventStatus(id,statut){
   if(FIREBASE_READY&&db){db.collection("evenements").doc(id).update({statut:statut}).then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});}
   else done();
 }
-function holderName(userId){
-  var u=state.users.filter(function(x){return x.id===userId;})[0];
-  return u?(u.prenom+" "+u.nom):"—";
+function validateEvent(id,decision){
+  if(!isAdmin(state.user))return;
+  var done=function(){var ev=findEvent(id);if(ev)ev.statutValidation=decision;
+    state.msg={type:"ok",text:t("validationDone")};render();};
+  if(FIREBASE_READY&&db){db.collection("evenements").doc(id).update({statutValidation:decision}).then(done)
+    .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});}
+  else done();
 }
-function adminParticipantsHtml(){
-  var sel=state.participantsEvent||(state.events[0]&&state.events[0].id);
+function holderName(userId,billet){
+  if(billet&&billet.titulaireNom)return billet.titulaireNom;
+  var u=state.users.filter(function(x){return x.id===userId;})[0];
+  return u?displayName(u):"—";
+}
+function adminParticipantsHtml(){return participantsHtml(state.events);}
+function participantsHtml(eventsList){
+  var sel=state.participantsEvent;
+  if(!eventsList.some(function(e){return e.id===sel;}))sel=eventsList[0]&&eventsList[0].id;
   var list=state.billets.filter(function(b){return b.evenementId===sel;});
   return '<div class="panel"><h2>'+esc(t("participants"))+'</h2>'
   +'<label>'+esc(t("chooseEvent"))+'<select onchange="state.participantsEvent=this.value;render()">'
-  +state.events.map(function(ev){return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'+esc(loc(ev.titre))+(ev.exemple?" ("+esc(t("example"))+")":"")+'</option>';}).join("")
+  +eventsList.map(function(ev){return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'+esc(loc(ev.titre))+(ev.exemple?" ("+esc(t("example"))+")":"")+'</option>';}).join("")
   +'</select></label><div style="height:16px"></div>'
   +(list.length?list.map(function(b){
-      return '<div class="rowline"><p><strong>'+esc(holderName(b.userId))+'</strong><br><span class="hint">'
+      return '<div class="rowline"><p><strong>'+esc(holderName(b.userId,b))+'</strong><br><span class="hint">'
       +esc(b.categorie)+' · x'+b.quantite+' · '+esc(b.numero)+'</span></p>'
       +'<span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></div>';}).join("")
     :'<p>'+esc(t("noParticipants"))+'</p>')
   +'</div>';
 }
-function adminControlHtml(){
+function controlHtml(){
   return '<div class="panel"><h2>'+esc(t("control"))+'</h2><p class="lead">'+esc(t("controlLead"))+'</p>'
   +(state.controlMsg?'<p class="msg '+state.controlMsg.type+'" role="status">'+esc(state.controlMsg.text)+'</p>':"")
   +'<form onsubmit="return checkEntry(event)"><label>'+esc(t("enterNumber"))
   +'<input name="numero" required autocomplete="off" placeholder="GA-XXXXXX" style="text-transform:uppercase"></label>'
   +'<button type="submit" class="btn gold">'+esc(t("check"))+'</button></form></div>';
 }
+function adminControlHtml(){return controlHtml();}
 function checkEntry(e){
   e.preventDefault();
   var numero=e.target.numero.value.trim().toUpperCase();
   var apply=function(b){
-    if(!b)state.controlMsg={type:"bad",text:t("entryUnknown")};
+    if(b&&isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle")&&b.organisateurId!==state.user.id)
+      state.controlMsg={type:"bad",text:t("entryNotYours")};
+    else if(!b)state.controlMsg={type:"bad",text:t("entryUnknown")};
     else if(b.statut==="Entré")state.controlMsg={type:"bad",text:t("entryUsed")+" ("+b.numero+")"};
     else if(b.statut==="Annulé")state.controlMsg={type:"bad",text:t("entryCancelled")+" ("+b.numero+")"};
     else{
@@ -604,7 +779,10 @@ function checkEntry(e){
   };
   var local=state.billets.filter(function(b){return b.numero.toUpperCase()===numero;})[0];
   if(local||!FIREBASE_READY||!db){apply(local||null);return false;}
-  db.collection("billets").where("numero","==",numero).limit(1).get().then(function(snap){
+  var q=db.collection("billets").where("numero","==",numero);
+  if(isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle"))
+    q=q.where("organisateurId","==",state.user.id);
+  q.limit(1).get().then(function(snap){
     if(snap.empty){apply(null);return;}
     var doc=snap.docs[0],b=Object.assign({id:doc.id},doc.data());
     state.billets.push(b);apply(b);
@@ -615,14 +793,20 @@ function adminMembersHtml(){
   var rows=state.users.map(function(u){
     var perms=u.permissions||{};
     return '<div class="rowline" style="align-items:flex-start"><div style="flex:1 1 300px">'
-    +'<p><strong>'+esc(u.prenom+" "+u.nom)+'</strong></p>'
-    +'<label>'+esc(t("poste"))+'<select onchange="setPoste(\''+u.id+'\',this.value)">'
+    +'<p><strong>'+esc(displayName(u))+'</strong> <span class="badge '+(isAssoc(u)?"open":"")+'">'
+    +esc(isAssoc(u)?t("assocAccount"):t("participantAccount"))+'</span></p>'
+    +(isAssoc(u)?'<p class="hint">'+esc([u.adresse,u.ville,u.domaine].filter(Boolean).join(" · "))
+      +(u.contact?'<br>'+esc(t("contactName"))+' : '+esc(u.contact):"")
+      +(u.rnaSiret?'<br>RNA / SIRET : '+esc(u.rnaSiret):"")
+      +(u.presentation?'<br>'+esc(u.presentation):"")+'</p>':"")
+    +(isAssoc(u)?"":'<label>'+esc(t("poste"))+'<select onchange="setPoste(\''+u.id+'\',this.value)">'
     +'<option value="">'+esc(t("noPoste"))+'</option>'
     +POSTES.map(function(p){return '<option value="'+esc(p)+'"'+(u.poste===p?" selected":"")+'>'+esc(p)+'</option>';}).join("")
-    +'</select></label>'
+    +'</select></label>')
     +'<label class="check"><input type="checkbox" '+(u.admin?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'admin\',this.checked)"> '+esc(t("permAdmin"))+'</label>'
     +'<label class="check"><input type="checkbox" '+(perms.evenements?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'evenements\',this.checked)"> '+esc(t("permEvents"))+'</label>'
     +'<label class="check"><input type="checkbox" '+(perms.controle?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'controle\',this.checked)"> '+esc(t("permControl"))+'</label>'
+    +(isAssoc(u)?'<label class="check"><input type="checkbox" '+(perms.confiance?"checked":"")+' onchange="setPerm(\''+u.id+'\',\'confiance\',this.checked)"> '+esc(t("permTrust"))+'</label>':"")
     +'</div></div>';}).join("");
   return '<div class="panel"><h2>'+esc(t("members"))+'</h2><p class="lead">'+esc(t("membersLead"))+'</p>'+rows+'</div>';
 }
@@ -739,6 +923,14 @@ de:["Datenschutzerklärung",[
 "Ihre Rechte: Zur Ausübung Ihrer Rechte auf Auskunft, Berichtigung oder Löschung wenden Sie sich an den Verein unter der in der Fußzeile angegebenen Adresse. Genaue Aufbewahrungsdauer: noch zu ergänzen.",
 "Lokale Simulation: Ist sie aktiviert, werden keine Daten gespeichert oder übertragen; alles bleibt in Ihrem Browser und verschwindet beim Schließen der Seite."]]}
 };
+LEGAL.cgu.fr[1].push("Événements proposés par les associations : une association inscrite peut proposer ses événements. Ils sont publiés directement si l'association est de confiance, sinon après validation par l'administration Global Alliance, qui peut les refuser. L'association organisatrice est responsable de son événement, de sa liste de participants et de son contrôle des entrées.");
+LEGAL.cgu.en[1].push("Events proposed by associations: a registered association may propose its events. They are published directly if the association is trusted, otherwise after approval by the Global Alliance administration, which may refuse them. The organising association is responsible for its event, participant list and entry control.");
+LEGAL.cgu.es[1].push("Eventos propuestos por las asociaciones: una asociación inscrita puede proponer sus eventos. Se publican directamente si la asociación es de confianza, o tras la validación de la administración de Global Alliance, que puede rechazarlos. La asociación organizadora es responsable de su evento, de su lista de participantes y de su control de accesos.");
+LEGAL.cgu.de[1].push("Von Vereinen vorgeschlagene Veranstaltungen: Ein registrierter Verein kann seine Veranstaltungen vorschlagen. Sie werden direkt veröffentlicht, wenn der Verein vertrauenswürdig ist, sonst nach Freigabe durch die Verwaltung der Global Alliance, die sie ablehnen kann. Der veranstaltende Verein ist für seine Veranstaltung, Teilnehmerliste und Einlasskontrolle verantwortlich.");
+LEGAL.privacy.fr[1].push("Comptes associations : le nom, l'adresse, la ville, le domaine, le contact, la présentation et le numéro RNA/SIRET éventuel sont enregistrés pour identifier l'association organisatrice. La liste des participants d'un événement n'est visible que par l'association organisatrice et l'administration Global Alliance.");
+LEGAL.privacy.en[1].push("Association accounts: name, address, city, field, contact, presentation and any RNA/SIRET number are stored to identify the organising association. An event's participant list is visible only to the organising association and the Global Alliance administration.");
+LEGAL.privacy.es[1].push("Cuentas de asociaciones: el nombre, la dirección, la ciudad, el ámbito, el contacto, la presentación y el posible número RNA/SIRET se guardan para identificar a la asociación organizadora. La lista de participantes de un evento solo es visible para la asociación organizadora y la administración de Global Alliance.");
+LEGAL.privacy.de[1].push("Vereinskonten: Name, Adresse, Stadt, Bereich, Kontaktperson, Vorstellung und eine etwaige RNA-/SIRET-Nummer werden zur Identifizierung des veranstaltenden Vereins gespeichert. Die Teilnehmerliste einer Veranstaltung ist nur für den veranstaltenden Verein und die Verwaltung der Global Alliance sichtbar.");
 function legalHtml(kind){
   var data=(LEGAL[kind][lang]||LEGAL[kind].fr);
   return '<article class="panel legal"><h1 class="page">'+esc(data[0])+'</h1>'
@@ -756,18 +948,37 @@ function newNumero(){
 }
 function register(e){
   e.preventDefault();var f=e.target;
-  var prenom=f.prenom.value.trim(),nom=f.nom.value.trim(),email=f.email.value.trim(),pw=f.password.value;
+  var type=(f.typeCompte&&f.typeCompte.value)||state.regType||"participant";
+  var email=f.email.value.trim(),pw=f.password.value;
+  var profile={typeCompte:type,prenom:"",nom:"",nomAssociation:"",rnaSiret:"",adresse:"",
+    ville:"",domaine:"",contact:"",presentation:"",admin:false,
+    permissions:{evenements:false,controle:false,confiance:false},poste:""};
+  if(type==="association"){
+    profile.nomAssociation=f.nomAssociation.value.trim();
+    profile.nom=profile.nomAssociation;
+    profile.rnaSiret=f.rnaSiret.value.trim();
+    profile.adresse=f.adresse.value.trim();
+    profile.ville=f.ville.value.trim();
+    profile.domaine=f.domaine.value.trim();
+    profile.contact=f.contact.value.trim();
+    profile.presentation=f.presentation.value.trim();
+  }else{
+    profile.prenom=f.prenom.value.trim();
+    profile.nom=f.nom.value.trim();
+  }
   if(FIREBASE_READY&&auth){
     auth.createUserWithEmailAndPassword(email,pw).then(function(cred){
-      var u={id:cred.user.uid,prenom:prenom,nom:nom,admin:false,permissions:{evenements:false,controle:false},poste:""};
-      return db.collection("users").doc(u.id).set({prenom:prenom,nom:nom,admin:false,permissions:u.permissions,poste:""})
-        .then(function(){state.user=u;syncUser(u);state.msg={type:"ok",text:t("accountCreated")};go("home");});
+      var u=Object.assign({id:cred.user.uid},profile);
+      return db.collection("users").doc(u.id).set(profile)
+        .then(function(){state.user=u;syncUser(u);state.msg={type:"ok",text:t("accountCreated")};
+          go(type==="association"?"organizer":"home");});
     }).catch(function(){state.msg={type:"bad",text:t("errAuth")};render();});
     return false;
   }
   if(state.users.some(function(u){return u._email===email;})){state.msg={type:"bad",text:t("errAuth")};render();return false;}
-  var u={id:"sim-"+Date.now().toString(36),prenom:prenom,nom:nom,admin:false,permissions:{evenements:false,controle:false},poste:"",_email:email,_pw:pw};
-  state.users.push(u);state.user=u;state.msg={type:"ok",text:t("accountCreated")};go("home");
+  var u=Object.assign({id:"sim-"+Date.now().toString(36),_email:email,_pw:pw},profile);
+  state.users.push(u);state.user=u;state.msg={type:"ok",text:t("accountCreated")};
+  go(type==="association"?"organizer":"home");
   return false;
 }
 function login(e){
@@ -789,12 +1000,13 @@ function logout(){
 }
 function reserve(e,eventId,catId){
   e.preventDefault();
-  var ev=findEvent(eventId);if(!ev||!state.user)return false;
+  var ev=findEvent(eventId);if(!ev||!state.user||!isPublished(ev))return false;
   var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return false;
   var qte=Math.max(1,parseInt(e.target.qte.value,10)||1);
   if(qte>Number(cat.placesRestantes||0)){state.msg={type:"bad",text:t("notEnough")};render();return false;}
   var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
-    userId:state.user.id,evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
+    userId:state.user.id,titulaireNom:displayName(state.user),
+    organisateurId:ev.proprietaireId||"",evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
     categorie:loc(cat.nom),quantite:qte,numero:newNumero(),statut:"Réservé",creeLe:new Date().toISOString()};
   var applyLocal=function(){
     cat.placesRestantes=Number(cat.placesRestantes)-qte;
@@ -813,7 +1025,8 @@ function reserve(e,eventId,catId){
           tx.update(ref,{categories:cats});
         }
         tx.set(db.collection("billets").doc(billet.id),{
-          userId:billet.userId,evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
+          userId:billet.userId,titulaireNom:billet.titulaireNom,organisateurId:billet.organisateurId,
+          evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
           exemple:billet.exemple,categorie:billet.categorie,quantite:billet.quantite,
           numero:billet.numero,statut:billet.statut,creeLe:billet.creeLe});
       });
@@ -859,6 +1072,7 @@ function render(){
   else if(state.page==="event")html=eventHtml();
   else if(state.page==="tickets")html=ticketsHtml();
   else if(state.page==="account")html=accountHtml();
+  else if(state.page==="organizer")html=organizerHtml();
   else if(state.page==="admin")html=adminHtml();
   else if(state.page==="legal")html=legalHtml("legal");
   else if(state.page==="cgu")html=legalHtml("cgu");
@@ -876,32 +1090,63 @@ function render(){
 /* ---------- Branchement Firebase (quand la configuration sera renseignée) ---------- */
 function loadEventsFirestore(){
   if(!db)return Promise.resolve();
-  return db.collection("evenements").get().then(function(snap){
-    if(!snap.empty){
-      state.events=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
-    }
+  var queries=[];
+  if(isAdmin(state.user)){
+    queries.push(db.collection("evenements").get());
+  }else{
+    queries.push(db.collection("evenements").where("statutValidation","==","publié").get());
+    if(state.user)queries.push(db.collection("evenements").where("proprietaireId","==",state.user.id).get());
+  }
+  return Promise.all(queries.map(function(q){return q.catch(function(){return null;});}))
+  .then(function(snaps){
+    var byId={},publishedReal=0;
+    snaps.forEach(function(snap){
+      if(!snap)return;
+      snap.docs.forEach(function(d){
+        var ev=Object.assign({id:d.id},d.data());
+        /* Migration douce : les événements créés avant les comptes
+           associations n'ont pas de statutValidation ; la première
+           connexion admin les marque « publié » (Global Alliance). */
+        if(isAdmin(state.user)&&!ev.statutValidation){
+          ev.statutValidation="publié";
+          ev.proprietaireId=ev.proprietaireId||"";
+          ev.organisateurNom=ev.organisateurNom||"Global Alliance";
+          db.collection("evenements").doc(ev.id).update({
+            statutValidation:"publié",proprietaireId:ev.proprietaireId,
+            organisateurNom:ev.organisateurNom}).catch(function(){});
+        }
+        byId[ev.id]=ev;
+        if(isPublished(ev)&&!ev.exemple)publishedReal++;
+      });
+    });
+    var real=Object.keys(byId).map(function(id){return byId[id];});
+    if(publishedReal>0)state.events=real;
+    else if(real.length)state.events=exampleEvents().concat(real);
   }).catch(function(){});
+}
+function mergeBillets(snap){
+  if(!snap)return;
+  snap.docs.forEach(function(d){
+    var i=state.billets.findIndex(function(b){return b.id===d.id;});
+    var b=Object.assign({id:d.id},d.data());
+    if(i>=0)state.billets[i]=b;else state.billets.push(b);});
 }
 function loadDataFirestore(uid){
   if(!db)return;
   loadEventsFirestore().then(function(){render();});
-  db.collection("billets").where("userId","==",uid).get().then(function(snap){
-    snap.docs.forEach(function(d){
-      if(!state.billets.some(function(b){return b.id===d.id;}))
-        state.billets.push(Object.assign({id:d.id},d.data()));});
-    render();
-  }).catch(function(){});
-  db.collection("users").get().then(function(snap){
-    state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
-    if(state.user){var me=state.users.filter(function(u){return u.id===state.user.id;})[0];if(me)state.user=me;}
-    render();
-  }).catch(function(){});
-  db.collection("billets").get().then(function(snap){
-    snap.docs.forEach(function(d){
-      if(!state.billets.some(function(b){return b.id===d.id;}))
-        state.billets.push(Object.assign({id:d.id},d.data()));});
-    render();
-  }).catch(function(){});
+  /* Billets lisibles : les miens, ceux de mes événements si je suis
+     une association organisatrice, tous si admin / contrôle. */
+  var queries=[db.collection("billets").where("userId","==",uid).get()];
+  if(isAssoc(state.user))queries.push(db.collection("billets").where("organisateurId","==",uid).get());
+  if(isAdmin(state.user)||can(state.user,"controle"))queries.push(db.collection("billets").get());
+  queries.forEach(function(q){q.then(function(snap){mergeBillets(snap);render();}).catch(function(){});});
+  if(isAdmin(state.user)){
+    db.collection("users").get().then(function(snap){
+      state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      if(state.user){var me=state.users.filter(function(u){return u.id===state.user.id;})[0];if(me)state.user=me;}
+      render();
+    }).catch(function(){});
+  }
 }
 state.editId=false;
 render();
@@ -913,7 +1158,7 @@ if(FIREBASE_READY&&window.firebase){
     auth.onAuthStateChanged(function(user){
       if(user){
         db.collection("users").doc(user.uid).get().then(function(doc){
-          var data=doc.exists?doc.data():{prenom:"",nom:"",admin:false,permissions:{},poste:""};
+          var data=doc.exists?doc.data():{typeCompte:"participant",prenom:"",nom:"",admin:false,permissions:{evenements:false,controle:false,confiance:false},poste:""};
           state.user=Object.assign({id:user.uid},data);
           syncUser(state.user);loadDataFirestore(user.uid);render();
         }).catch(function(){render();});
