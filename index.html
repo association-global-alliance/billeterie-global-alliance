@@ -114,6 +114,35 @@ footer.site button.link{background:none;border:0;color:#dbe7f2;cursor:pointer;pa
 footer.site p{margin:0 0 6px;font-size:14px}
 .legal p,.legal li{color:var(--muted)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* Plans de salle */
+.planwrap{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:20px}
+.stage{background:var(--navy);color:#fff;text-align:center;font-weight:800;letter-spacing:.14em;text-transform:uppercase;border-radius:8px 8px 26px 26px;padding:12px;margin:0 auto 16px;max-width:560px}
+.plangrid{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px;align-items:stretch}
+.zone{border:2px solid var(--line);border-radius:12px;padding:16px 12px;text-align:center;cursor:pointer;width:100%;min-height:76px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;color:var(--ink)}
+.zone.arc{border-radius:14px 14px 60px 60px}
+.zone strong{font-size:16px}.zone .zmeta{font-size:13px;color:var(--muted)}
+.zone.selected{outline:3px solid var(--gold);outline-offset:2px}
+.zone:disabled{opacity:.55;cursor:not-allowed}
+.planslot{display:flex;flex-direction:column;gap:12px}.planmid{display:grid;grid-template-columns:1fr 2fr 1fr;gap:12px;margin-bottom:12px}.planrow{max-width:68%;margin:0 auto 12px}@media(max-width:640px){.planmid{grid-template-columns:1fr 1.4fr 1fr;gap:8px}.planrow{max-width:100%}}
+.pos-avant{grid-column:2;grid-row:1}.pos-gauche{grid-column:1;grid-row:2}.pos-centre{grid-column:2;grid-row:2}.pos-droite{grid-column:3;grid-row:2}.pos-arriere{grid-column:2;grid-row:3}
+@media(max-width:640px){.plangrid{grid-template-columns:1fr 1.4fr 1fr;gap:8px}.zone{padding:12px 6px}.zone strong{font-size:14px}}
+.seatmap{margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+.seatrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.seatrow .rowlab{flex:0 0 58px;font-weight:700;font-size:13px;color:var(--muted)}
+.seat{width:40px;height:40px;min-height:40px;border-radius:9px 9px 4px 4px;border:1.5px solid var(--navy2);background:var(--surface);cursor:pointer;font-size:13px;font-weight:700;padding:0}
+.seat.taken{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed;text-decoration:line-through}
+.seat.picked{background:var(--gold);border-color:var(--gold);color:#1c1607}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13.5px;color:var(--muted);margin:10px 0}
+.legend .sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px;border:1.5px solid var(--navy2)}
+.zonerow{display:grid;grid-template-columns:1.3fr .8fr .6fr 1.1fr .9fr auto;gap:10px;align-items:end;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:14px}
+.zonerow .zsub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.zonerow .zsub label{flex:1 1 130px}
+input[type=color]{padding:4px;height:44px}
+@media(max-width:900px){.zonerow{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.zonerow{grid-template-columns:1fr}.seatrow .rowlab{flex-basis:100%}}
+.catpanel.selectedcat{outline:3px solid var(--gold);outline-offset:2px}
+.planpreview{margin-top:14px}
+.templategrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:18px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -147,16 +176,39 @@ footer.site p{margin:0 0 6px;font-size:14px}
      evenements { titre, description, date, lieu, statut, exemple,
                   proprietaireId, organisateurNom,
                   statutValidation:"publié"|"en attente"|"refusé",
-                  categories:[{id,nom,prix,placesTotal,placesRestantes,lienStripe}] }
+                  categories:[{id,nom,prix,placesTotal,placesRestantes,lienStripe}],
+                  plan:null | { nom, siegesPris:["zoneId:Rang-Siège",…],
+                    zones:[{id,nom,forme:"rectangle"|"arc",couleur,
+                            position:"avant"|"gauche"|"centre"|"droite"|"arriere",
+                            categorieId, siegesNumerotes, rangs, siegesParRang}] } }
+                  (« siegesPris » est public sur l'événement pour griser les
+                  places prises sans exposer les billets des participants.)
      billets    { userId, titulaireNom, organisateurId, evenementId,
-                  evenementTitre, categorie, quantite, numero,
+                  evenementTitre, categorie, categorieId, quantite, numero,
+                  zoneNom, siegeIds:[…], siegeLabel,
                   statut:"Réservé"|"Entré"|"Annulé", creeLe, entreLe }
+     plansBibliotheque { nom, categories:[{nom,prix}],
+                  zones:[{…,categorieIndex}], creePar, creeLe }
+                  (plans de salles nommées enregistrés par l'admin pour
+                  réutilisation ; les modèles intégrés au code sont des
+                  plans types, jamais des plans officiels copiés.)
    Règles Firestore à publier : voir le bloc « RÈGLES FIRESTORE » en fin
    de ce commentaire d'en-tête dans le rapport de livraison ; résumé :
    aucune auto-promotion (admin/permissions/poste/confiance réservés à
    l'admin), événement d'association créé avec proprietaireId = son uid
    et statutValidation conforme à sa confiance, billets lisibles par le
    participant, l'association organisatrice et l'admin/contrôle.
+   Règles à mettre à jour pour les plans de salle :
+   - evenements : la réservation/annulation par un participant connecté
+     doit pouvoir mettre à jour « categories » ET « plan » (uniquement
+     pour décrémenter/libérer les places et ajouter/retirer ses sièges
+     dans plan.siegesPris) ; l'organisateur et l'admin gardent la main
+     sur le reste du document, dont la définition des zones.
+   - billets : autoriser les champs categorieId, zoneNom, siegeIds et
+     siegeLabel à la création par le participant lui-même.
+   - plansBibliotheque : lecture pour tout compte connecté (associations
+     et admin choisissent un modèle), création/modification/suppression
+     réservées à l'admin (users/{uid}.admin == true).
    L'adresse e-mail sert uniquement à la connexion (Firebase Auth) :
    elle n'est jamais stockée dans Firestore ni affichée publiquement.
    Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
@@ -318,6 +370,10 @@ Object.assign(T.fr,{navOrganizer:"Proposer un événement",navMyAssoc:"Mon assoc
 Object.assign(T.en,{navOrganizer:"Propose an event",navMyAssoc:"My association",registerAssoc:"Register my association",assocSectionT:"Are you an association?",assocSectionP:"Register your association and propose your events on the Global Alliance ticketing service: ticket categories, participant list and QR-code entry control. Events from trusted associations are published directly; others are approved by the Global Alliance administration before publication.",accountType:"Account type",participant:"Participant",association:"Association",assocName:"Association name",rnaSiret:"RNA or SIRET number (optional)",address:"Address",city:"City",domain:"Field of activity",contactName:"Contact name",presentation:"About the association",trusted:"Trusted association",notTrusted:"Approval by Global Alliance",trustedNote:"Your association is trusted: your events are published directly, without waiting for approval.",pendingNote:"Your events are sent to the Global Alliance administration for approval before publication. Once trust is granted by the admin, they will be published directly.",validationPending:"Awaiting approval",validationPublished:"Published",validationRefused:"Refused",validate:"Approve and publish",refuse:"Refuse",pendingEvents:"Events awaiting approval",noPending:"No events awaiting approval.",myAssocEvents:"My events",noMyEvents:"Your association has not proposed any event yet.",organizedBy:"Organised by",eventPendingMsg:"Event submitted: it will be published after approval by the Global Alliance administration.",eventPublishedMsg:"Event published: it is visible in the event list.",permTrust:"Trusted association (direct publication)",organizerLead:"Create your association's events, follow your participants and control entry to your events.",organizerNeedLogin:"Sign in with your association account to propose an event. No association account yet? Register your association below.",organizerNeedAssoc:"Your current account is a participant account. To propose events, register your association with an association account (another email address if needed), or contact Global Alliance.",createMyEvent:"Create an event for my association",entryNotYours:"Ticket refused: this ticket is not for one of your association's events.",assocAccount:"Association account",participantAccount:"Participant account",validationDone:"Decision saved.",domainHint:"E.g.: solidarity, culture, sport, youth…"});
 Object.assign(T.es,{navOrganizer:"Proponer un evento",navMyAssoc:"Mi asociación",registerAssoc:"Inscribir mi asociación",assocSectionT:"¿Es usted una asociación?",assocSectionP:"Inscriba su asociación y proponga sus eventos en la taquilla de Global Alliance: categorías de entradas, lista de participantes y control de accesos con código QR. Los eventos de las asociaciones de confianza se publican directamente; los demás son validados por la administración de Global Alliance antes de su publicación.",accountType:"Tipo de cuenta",participant:"Participante",association:"Asociación",assocName:"Nombre de la asociación",rnaSiret:"Número RNA o SIRET (opcional)",address:"Dirección",city:"Ciudad",domain:"Ámbito de actividad",contactName:"Nombre del contacto",presentation:"Presentación de la asociación",trusted:"Asociación de confianza",notTrusted:"Validación por Global Alliance",trustedNote:"Su asociación es de confianza: sus eventos se publican directamente, sin esperar validación.",pendingNote:"Sus eventos se envían a la administración de Global Alliance para su validación antes de publicarse. Una vez que el administrador conceda la confianza, se publicarán directamente.",validationPending:"En espera de validación",validationPublished:"Publicado",validationRefused:"Rechazado",validate:"Validar y publicar",refuse:"Rechazar",pendingEvents:"Eventos en espera de validación",noPending:"Ningún evento en espera de validación.",myAssocEvents:"Mis eventos",noMyEvents:"Su asociación aún no ha propuesto ningún evento.",organizedBy:"Organizado por",eventPendingMsg:"Evento enviado: se publicará tras la validación de la administración de Global Alliance.",eventPublishedMsg:"Evento publicado: es visible en la lista de eventos.",permTrust:"Asociación de confianza (publicación directa)",organizerLead:"Cree los eventos de su asociación, siga a sus participantes y controle los accesos a sus eventos.",organizerNeedLogin:"Inicie sesión con la cuenta de su asociación para proponer un evento. ¿Aún no tiene cuenta de asociación? Inscriba su asociación a continuación.",organizerNeedAssoc:"Su cuenta actual es una cuenta de participante. Para proponer eventos, inscriba su asociación con una cuenta de asociación (otro correo si es necesario) o contacte con Global Alliance.",createMyEvent:"Crear un evento para mi asociación",entryNotYours:"Entrada rechazada: esta entrada no corresponde a un evento de su asociación.",assocAccount:"Cuenta de asociación",participantAccount:"Cuenta de participante",validationDone:"Decisión registrada.",domainHint:"Ej.: solidaridad, cultura, deporte, juventud…"});
 Object.assign(T.de,{navOrganizer:"Veranstaltung vorschlagen",navMyAssoc:"Mein Verein",registerAssoc:"Meinen Verein registrieren",assocSectionT:"Sind Sie ein Verein?",assocSectionP:"Registrieren Sie Ihren Verein und schlagen Sie Ihre Veranstaltungen im Ticketshop der Global Alliance vor: Ticketkategorien, Teilnehmerliste und Einlasskontrolle per QR-Code. Veranstaltungen vertrauenswürdiger Vereine werden direkt veröffentlicht; andere werden vor der Veröffentlichung von der Verwaltung der Global Alliance freigegeben.",accountType:"Kontotyp",participant:"Teilnehmer",association:"Verein",assocName:"Name des Vereins",rnaSiret:"RNA- oder SIRET-Nummer (optional)",address:"Adresse",city:"Stadt",domain:"Tätigkeitsbereich",contactName:"Name der Kontaktperson",presentation:"Vorstellung des Vereins",trusted:"Vertrauenswürdiger Verein",notTrusted:"Freigabe durch Global Alliance",trustedNote:"Ihr Verein ist vertrauenswürdig: Ihre Veranstaltungen werden direkt veröffentlicht, ohne auf eine Freigabe zu warten.",pendingNote:"Ihre Veranstaltungen werden vor der Veröffentlichung zur Freigabe an die Verwaltung der Global Alliance übermittelt. Sobald der Admin Vertrauen gewährt, werden sie direkt veröffentlicht.",validationPending:"Wartet auf Freigabe",validationPublished:"Veröffentlicht",validationRefused:"Abgelehnt",validate:"Freigeben und veröffentlichen",refuse:"Ablehnen",pendingEvents:"Veranstaltungen, die auf Freigabe warten",noPending:"Keine Veranstaltungen warten auf Freigabe.",myAssocEvents:"Meine Veranstaltungen",noMyEvents:"Ihr Verein hat noch keine Veranstaltung vorgeschlagen.",organizedBy:"Veranstaltet von",eventPendingMsg:"Veranstaltung übermittelt: Sie wird nach Freigabe durch die Verwaltung der Global Alliance veröffentlicht.",eventPublishedMsg:"Veranstaltung veröffentlicht: Sie ist in der Veranstaltungsliste sichtbar.",permTrust:"Vertrauenswürdiger Verein (direkte Veröffentlichung)",organizerLead:"Erstellen Sie die Veranstaltungen Ihres Vereins, verfolgen Sie Ihre Teilnehmer und kontrollieren Sie den Einlass zu Ihren Veranstaltungen.",organizerNeedLogin:"Melden Sie sich mit dem Konto Ihres Vereins an, um eine Veranstaltung vorzuschlagen. Noch kein Vereinskonto? Registrieren Sie Ihren Verein unten.",organizerNeedAssoc:"Ihr aktuelles Konto ist ein Teilnehmerkonto. Um Veranstaltungen vorzuschlagen, registrieren Sie Ihren Verein mit einem Vereinskonto (ggf. andere E-Mail-Adresse) oder kontaktieren Sie die Global Alliance.",createMyEvent:"Veranstaltung für meinen Verein erstellen",entryNotYours:"Ticket abgelehnt: Dieses Ticket gilt nicht für eine Veranstaltung Ihres Vereins.",assocAccount:"Vereinskonto",participantAccount:"Teilnehmerkonto",validationDone:"Entscheidung gespeichert.",domainHint:"Z. B.: Solidarität, Kultur, Sport, Jugend…"});
+Object.assign(T.fr,{planT:"Plan de salle",stage:"Scène",planHint:"Cliquez sur une zone pour réserver dans la catégorie correspondante. Pour les zones à sièges numérotés, choisissez ensuite vos sièges : les places grisées sont déjà prises.",planModelNote:"Plan type indicatif, dessiné par l'organisateur : ce n'est pas le plan officiel de la salle.",numberedSeats:"sièges numérotés",freeSeating:"placement libre",chooseSeats:"Choisissez vos sièges",row:"Rang",seat:"Siège",seatFree:"Libre",seatTaken:"Pris",seatPicked:"Votre choix",selectedSeats:"Sièges choisis",noSeatChosen:"Aucun siège choisi pour le moment : cliquez sur une zone à sièges numérotés du plan.",mustChooseSeats:"Cette catégorie est en sièges numérotés : choisissez d'abord vos sièges sur le plan de salle.",seatTakenErr:"Un des sièges choisis vient d'être réservé : choisissez-en un autre.",maxSeats:"10 sièges maximum par réservation.",yourSeat:"Votre place",planEditor:"Plan de salle (optionnel)",planEnable:"Activer un plan de salle pour cet événement",planName:"Nom du plan / de la salle",planTemplate:"Partir d'un modèle ou d'un plan de la bibliothèque",applyTemplate:"Appliquer",templateWarn:"Appliquer un modèle remplace les catégories et les zones ci-dessous (prix et places restent modifiables ensuite). Ce sont des plans types, pas des plans officiels.",zones:"Zones du plan",zoneName:"Nom de la zone",zoneShape:"Forme",shapeRect:"Rectangle",shapeArc:"Arc",zoneColor:"Couleur",zoneCat:"Catégorie de billet",zonePos:"Emplacement",posAvant:"Devant (près de la scène)",posGauche:"À gauche",posCentre:"Au centre",posDroite:"À droite",posArriere:"Au fond",zoneNumbered:"Sièges numérotés dans cette zone",rowsCount:"Nombre de rangs",seatsPerRow:"Sièges par rang",addZone:"Ajouter une zone",removeZone:"Retirer la zone",planPreview:"Aperçu du plan",planCapacityHint:"Pensez à aligner « Places au total / restantes » de chaque catégorie sur le nombre de sièges de ses zones numérotées.",saveToLibrary:"Enregistrer ce plan dans la bibliothèque (admin)",savedToLibrary:"Plan enregistré dans la bibliothèque : il pourra être réutilisé pour d'autres événements.",libraryT:"Bibliothèque de plans de salle",libraryLead:"Modèles types réutilisables et plans de salles nommées enregistrés par l'administration. Aucun plan officiel n'est copié : chaque plan est dessiné ici, zone par zone. Pour ajouter la salle d'un événement, créez son plan dans le formulaire de l'événement puis enregistrez-le dans la bibliothèque.",builtinTemplates:"Modèles types",savedPlans:"Plans enregistrés",noSavedPlans:"Aucun plan enregistré pour le moment. Créez le plan d'une salle dans le formulaire d'un événement, puis « Enregistrer ce plan dans la bibliothèque ».",deletePlan:"Supprimer",planDeleted:"Plan supprimé de la bibliothèque.",tabPlans:"Plans de salle",useInEvent:"À appliquer depuis le formulaire d'un événement (modèle ou bibliothèque).",assocPlanNote:"Avec plan de salle interactif : zones, catégories rattachées et sièges numérotés que les participants choisissent eux-mêmes."});
+Object.assign(T.en,{planT:"Venue plan",stage:"Stage",planHint:"Click a zone to book in the matching category. For zones with numbered seats, then choose your seats: greyed seats are already taken.",planModelNote:"Indicative model plan drawn by the organiser: this is not the venue's official plan.",numberedSeats:"numbered seats",freeSeating:"free seating",chooseSeats:"Choose your seats",row:"Row",seat:"Seat",seatFree:"Available",seatTaken:"Taken",seatPicked:"Your choice",selectedSeats:"Chosen seats",noSeatChosen:"No seat chosen yet: click a numbered-seat zone on the plan.",mustChooseSeats:"This category has numbered seats: choose your seats on the venue plan first.",seatTakenErr:"One of the chosen seats has just been booked: please choose another.",maxSeats:"Maximum 10 seats per booking.",yourSeat:"Your seat",planEditor:"Venue plan (optional)",planEnable:"Enable a venue plan for this event",planName:"Plan / venue name",planTemplate:"Start from a template or a library plan",applyTemplate:"Apply",templateWarn:"Applying a template replaces the categories and zones below (prices and seats can still be edited afterwards). These are model plans, not official plans.",zones:"Plan zones",zoneName:"Zone name",zoneShape:"Shape",shapeRect:"Rectangle",shapeArc:"Arc",zoneColor:"Colour",zoneCat:"Ticket category",zonePos:"Position",posAvant:"Front (near the stage)",posGauche:"Left",posCentre:"Centre",posDroite:"Right",posArriere:"Back",zoneNumbered:"Numbered seats in this zone",rowsCount:"Number of rows",seatsPerRow:"Seats per row",addZone:"Add a zone",removeZone:"Remove zone",planPreview:"Plan preview",planCapacityHint:"Remember to align each category's total/remaining seats with the number of seats in its numbered zones.",saveToLibrary:"Save this plan to the library (admin)",savedToLibrary:"Plan saved to the library: it can be reused for other events.",libraryT:"Venue plan library",libraryLead:"Reusable model templates and named venue plans saved by the administration. No official plan is copied: every plan is drawn here, zone by zone. To add an event's venue, create its plan in the event form, then save it to the library.",builtinTemplates:"Model templates",savedPlans:"Saved plans",noSavedPlans:"No saved plan yet. Create a venue plan in an event form, then “Save this plan to the library”.",deletePlan:"Delete",planDeleted:"Plan deleted from the library.",tabPlans:"Venue plans",useInEvent:"Apply from an event form (template or library).",assocPlanNote:"With an interactive venue plan: zones, linked categories and numbered seats participants choose themselves."});
+Object.assign(T.es,{planT:"Plano de la sala",stage:"Escenario",planHint:"Haga clic en una zona para reservar en la categoría correspondiente. En las zonas con asientos numerados, elija después sus asientos: los asientos en gris ya están ocupados.",planModelNote:"Plano tipo orientativo, dibujado por el organizador: no es el plano oficial de la sala.",numberedSeats:"asientos numerados",freeSeating:"ubicación libre",chooseSeats:"Elija sus asientos",row:"Fila",seat:"Asiento",seatFree:"Libre",seatTaken:"Ocupado",seatPicked:"Su elección",selectedSeats:"Asientos elegidos",noSeatChosen:"Aún no ha elegido ningún asiento: haga clic en una zona con asientos numerados del plano.",mustChooseSeats:"Esta categoría tiene asientos numerados: elija primero sus asientos en el plano de la sala.",seatTakenErr:"Uno de los asientos elegidos acaba de reservarse: elija otro.",maxSeats:"Máximo 10 asientos por reserva.",yourSeat:"Su plaza",planEditor:"Plano de la sala (opcional)",planEnable:"Activar un plano de sala para este evento",planName:"Nombre del plano / de la sala",planTemplate:"Partir de un modelo o de un plano de la biblioteca",applyTemplate:"Aplicar",templateWarn:"Aplicar un modelo sustituye las categorías y las zonas siguientes (los precios y plazas podrán modificarse después). Son planos tipo, no planos oficiales.",zones:"Zonas del plano",zoneName:"Nombre de la zona",zoneShape:"Forma",shapeRect:"Rectángulo",shapeArc:"Arco",zoneColor:"Color",zoneCat:"Categoría de entrada",zonePos:"Ubicación",posAvant:"Delante (cerca del escenario)",posGauche:"A la izquierda",posCentre:"En el centro",posDroite:"A la derecha",posArriere:"Al fondo",zoneNumbered:"Asientos numerados en esta zona",rowsCount:"Número de filas",seatsPerRow:"Asientos por fila",addZone:"Añadir una zona",removeZone:"Quitar la zona",planPreview:"Vista previa del plano",planCapacityHint:"Recuerde ajustar las plazas totales/restantes de cada categoría al número de asientos de sus zonas numeradas.",saveToLibrary:"Guardar este plano en la biblioteca (admin)",savedToLibrary:"Plano guardado en la biblioteca: podrá reutilizarse en otros eventos.",libraryT:"Biblioteca de planos de sala",libraryLead:"Modelos tipo reutilizables y planos de salas con nombre guardados por la administración. No se copia ningún plano oficial: cada plano se dibuja aquí, zona a zona. Para añadir la sala de un evento, cree su plano en el formulario del evento y guárdelo en la biblioteca.",builtinTemplates:"Modelos tipo",savedPlans:"Planos guardados",noSavedPlans:"Aún no hay planos guardados. Cree el plano de una sala en el formulario de un evento y luego «Guardar este plano en la biblioteca».",deletePlan:"Eliminar",planDeleted:"Plano eliminado de la biblioteca.",tabPlans:"Planos de sala",useInEvent:"Se aplica desde el formulario de un evento (modelo o biblioteca).",assocPlanNote:"Con plano de sala interactivo: zonas, categorías asociadas y asientos numerados que los participantes eligen ellos mismos."});
+Object.assign(T.de,{planT:"Saalplan",stage:"Bühne",planHint:"Klicken Sie auf eine Zone, um in der entsprechenden Kategorie zu reservieren. Bei Zonen mit nummerierten Sitzen wählen Sie anschließend Ihre Sitze: Graue Sitze sind bereits vergeben.",planModelNote:"Orientierender Modellplan, vom Veranstalter gezeichnet: Dies ist nicht der offizielle Plan des Saals.",numberedSeats:"nummerierte Sitze",freeSeating:"freie Platzwahl",chooseSeats:"Wählen Sie Ihre Sitze",row:"Reihe",seat:"Sitz",seatFree:"Frei",seatTaken:"Vergeben",seatPicked:"Ihre Wahl",selectedSeats:"Gewählte Sitze",noSeatChosen:"Noch kein Sitz gewählt: Klicken Sie auf eine Zone mit nummerierten Sitzen im Plan.",mustChooseSeats:"Diese Kategorie hat nummerierte Sitze: Wählen Sie zuerst Ihre Sitze im Saalplan.",seatTakenErr:"Einer der gewählten Sitze wurde gerade reserviert: Bitte wählen Sie einen anderen.",maxSeats:"Maximal 10 Sitze pro Reservierung.",yourSeat:"Ihr Platz",planEditor:"Saalplan (optional)",planEnable:"Saalplan für diese Veranstaltung aktivieren",planName:"Name des Plans / Saals",planTemplate:"Von einer Vorlage oder einem Bibliotheksplan ausgehen",applyTemplate:"Anwenden",templateWarn:"Das Anwenden einer Vorlage ersetzt die Kategorien und Zonen unten (Preise und Plätze bleiben danach änderbar). Es sind Modellpläne, keine offiziellen Pläne.",zones:"Zonen des Plans",zoneName:"Zonenname",zoneShape:"Form",shapeRect:"Rechteck",shapeArc:"Bogen",zoneColor:"Farbe",zoneCat:"Ticketkategorie",zonePos:"Position",posAvant:"Vorne (nahe der Bühne)",posGauche:"Links",posCentre:"Mitte",posDroite:"Rechts",posArriere:"Hinten",zoneNumbered:"Nummerierte Sitze in dieser Zone",rowsCount:"Anzahl Reihen",seatsPerRow:"Sitze pro Reihe",addZone:"Zone hinzufügen",removeZone:"Zone entfernen",planPreview:"Planvorschau",planCapacityHint:"Gleichen Sie Gesamt-/Restplätze jeder Kategorie mit der Sitzzahl ihrer nummerierten Zonen ab.",saveToLibrary:"Diesen Plan in der Bibliothek speichern (Admin)",savedToLibrary:"Plan in der Bibliothek gespeichert: Er kann für andere Veranstaltungen wiederverwendet werden.",libraryT:"Saalplan-Bibliothek",libraryLead:"Wiederverwendbare Modellvorlagen und von der Verwaltung gespeicherte Pläne benannter Säle. Kein offizieller Plan wird kopiert: Jeder Plan wird hier Zone für Zone gezeichnet. Um den Saal einer Veranstaltung hinzuzufügen, erstellen Sie seinen Plan im Veranstaltungsformular und speichern Sie ihn in der Bibliothek.",builtinTemplates:"Modellvorlagen",savedPlans:"Gespeicherte Pläne",noSavedPlans:"Noch kein gespeicherter Plan. Erstellen Sie den Plan eines Saals im Veranstaltungsformular und dann „Diesen Plan in der Bibliothek speichern“.",deletePlan:"Löschen",planDeleted:"Plan aus der Bibliothek gelöscht.",tabPlans:"Saalpläne",useInEvent:"Aus einem Veranstaltungsformular anzuwenden (Vorlage oder Bibliothek).",assocPlanNote:"Mit interaktivem Saalplan: Zonen, verknüpfte Kategorien und nummerierte Sitze, die Teilnehmer selbst wählen."});
 var lang="fr";
 function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
 function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
@@ -350,8 +406,103 @@ function exampleEvents(){return [
   {id:"c2",nom:{fr:"Participant + repas (exemple)",en:"Participant + meal (example)",es:"Participante + comida (ejemplo)",de:"Teilnehmer + Essen (Beispiel)"},prix:5,placesTotal:40,placesRestantes:40,lienStripe:""}]}
 ];}
 
+/* ---------- Plans de salle : modèles types (jamais des plans officiels) ---------- */
+var PLAN_TEMPLATES=[
+{id:"theatre",nom:{fr:"Salle de spectacle classique (parterre + balcon)",en:"Classic theatre (stalls + balcony)",es:"Sala de espectáculos clásica (platea + balcón)",de:"Klassisches Theater (Parkett + Balkon)"},
+ description:{fr:"Parterre et balcon en sièges numérotés, loges latérales. Modèle type à adapter à votre salle.",en:"Numbered stalls and balcony, side boxes. Model template to adapt to your venue.",es:"Platea y balcón con asientos numerados, palcos laterales. Modelo tipo adaptable a su sala.",de:"Nummeriertes Parkett und Balkon, Seitenlogen. Modellvorlage, an Ihren Saal anzupassen."},
+ categories:[{nom:{fr:"Parterre",en:"Stalls",es:"Platea",de:"Parkett"},prix:25},{nom:{fr:"Balcon",en:"Balcony",es:"Balcón",de:"Balkon"},prix:18},{nom:{fr:"Loges",en:"Boxes",es:"Palcos",de:"Logen"},prix:35}],
+ zones:[
+  {nom:{fr:"Parterre",en:"Stalls",es:"Platea",de:"Parkett"},forme:"rectangle",couleur:"#b98a2f",position:"centre",categorieIndex:0,siegesNumerotes:true,rangs:8,siegesParRang:12},
+  {nom:{fr:"Balcon",en:"Balcony",es:"Balcón",de:"Balkon"},forme:"arc",couleur:"#173d61",position:"arriere",categorieIndex:1,siegesNumerotes:true,rangs:4,siegesParRang:14},
+  {nom:{fr:"Loge gauche",en:"Left box",es:"Palco izquierdo",de:"Loge links"},forme:"rectangle",couleur:"#7a4a8c",position:"gauche",categorieIndex:2,siegesNumerotes:true,rangs:2,siegesParRang:6},
+  {nom:{fr:"Loge droite",en:"Right box",es:"Palco derecho",de:"Loge rechts"},forme:"rectangle",couleur:"#7a4a8c",position:"droite",categorieIndex:2,siegesNumerotes:true,rangs:2,siegesParRang:6}]},
+{id:"salle-des-fetes",nom:{fr:"Salle des fêtes",en:"Village hall",es:"Sala de fiestas",de:"Festsaal"},
+ description:{fr:"Tables assises numérotées et espace debout au fond. Modèle type à adapter.",en:"Numbered seated tables and standing area at the back. Model template to adapt.",es:"Mesas con asientos numerados y espacio de pie al fondo. Modelo tipo adaptable.",de:"Nummerierte Tische und Stehbereich hinten. Modellvorlage zum Anpassen."},
+ categories:[{nom:{fr:"Place assise (table)",en:"Seated place (table)",es:"Plaza sentada (mesa)",de:"Sitzplatz (Tisch)"},prix:10},{nom:{fr:"Entrée debout",en:"Standing entry",es:"Entrada de pie",de:"Stehplatz"},prix:5}],
+ zones:[
+  {nom:{fr:"Tables",en:"Tables",es:"Mesas",de:"Tische"},forme:"rectangle",couleur:"#176b4a",position:"centre",categorieIndex:0,siegesNumerotes:true,rangs:6,siegesParRang:8},
+  {nom:{fr:"Espace debout",en:"Standing area",es:"Espacio de pie",de:"Stehbereich"},forme:"arc",couleur:"#b98a2f",position:"arriere",categorieIndex:1,siegesNumerotes:false,rangs:0,siegesParRang:0}]},
+{id:"plein-air",nom:{fr:"Plein air / fosse",en:"Open air / pit",es:"Aire libre / foso",de:"Open Air / Pit"},
+ description:{fr:"Fosse debout devant la scène, pelouse, tribune numérotée et espace VIP. Modèle type à adapter.",en:"Standing pit in front of the stage, lawn, numbered stand and VIP area. Model template to adapt.",es:"Foso de pie ante el escenario, césped, tribuna numerada y zona VIP. Modelo tipo adaptable.",de:"Steh-Pit vor der Bühne, Wiese, nummerierte Tribüne und VIP-Bereich. Modellvorlage zum Anpassen."},
+ categories:[{nom:{fr:"Fosse",en:"Pit",es:"Foso",de:"Pit"},prix:20},{nom:{fr:"Pelouse",en:"Lawn",es:"Césped",de:"Wiese"},prix:12},{nom:{fr:"Tribune",en:"Stand",es:"Tribuna",de:"Tribüne"},prix:30},{nom:{fr:"VIP",en:"VIP",es:"VIP",de:"VIP"},prix:50}],
+ zones:[
+  {nom:{fr:"Fosse",en:"Pit",es:"Foso",de:"Pit"},forme:"arc",couleur:"#a4262c",position:"avant",categorieIndex:0,siegesNumerotes:false,rangs:0,siegesParRang:0},
+  {nom:{fr:"Pelouse",en:"Lawn",es:"Césped",de:"Wiese"},forme:"rectangle",couleur:"#176b4a",position:"centre",categorieIndex:1,siegesNumerotes:false,rangs:0,siegesParRang:0},
+  {nom:{fr:"Tribune",en:"Stand",es:"Tribuna",de:"Tribüne"},forme:"arc",couleur:"#173d61",position:"arriere",categorieIndex:2,siegesNumerotes:true,rangs:5,siegesParRang:16},
+  {nom:{fr:"Espace VIP",en:"VIP area",es:"Zona VIP",de:"VIP-Bereich"},forme:"rectangle",couleur:"#b98a2f",position:"droite",categorieIndex:3,siegesNumerotes:true,rangs:3,siegesParRang:8}]},
+{id:"conference",nom:{fr:"Conférence",en:"Conference",es:"Conferencia",de:"Konferenz"},
+ description:{fr:"Rangées avant et arrière numérotées, espace d'échanges sur le côté. Modèle type à adapter.",en:"Numbered front and back rows, networking area on the side. Model template to adapt.",es:"Filas delanteras y traseras numeradas, espacio de intercambio lateral. Modelo tipo adaptable.",de:"Nummerierte vordere und hintere Reihen, Networking-Bereich an der Seite. Modellvorlage zum Anpassen."},
+ categories:[{nom:{fr:"Rangées avant",en:"Front rows",es:"Filas delanteras",de:"Vordere Reihen"},prix:0},{nom:{fr:"Rangées arrière",en:"Back rows",es:"Filas traseras",de:"Hintere Reihen"},prix:0}],
+ zones:[
+  {nom:{fr:"Rangées avant",en:"Front rows",es:"Filas delanteras",de:"Vordere Reihen"},forme:"rectangle",couleur:"#173d61",position:"centre",categorieIndex:0,siegesNumerotes:true,rangs:5,siegesParRang:10},
+  {nom:{fr:"Rangées arrière",en:"Back rows",es:"Filas traseras",de:"Hintere Reihen"},forme:"arc",couleur:"#5a6b7d",position:"arriere",categorieIndex:1,siegesNumerotes:true,rangs:5,siegesParRang:12}]}
+];
+function planOf(ev){return ev&&ev.plan&&ev.plan.zones&&ev.plan.zones.length?ev.plan:null;}
+function zoneCat(ev,zone){return ev.categories.filter(function(c){return c.id===zone.categorieId;})[0]||null;}
+function rowLabel(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26);}return s;}
+function seatKey(zoneId,row,seat){return zoneId+":"+rowLabel(row)+"-"+seat;}
+function takenSet(ev){var o={};((ev.plan&&ev.plan.siegesPris)||[]).forEach(function(k){o[k]=true;});return o;}
+function zoneSeatTotal(z){return z.siegesNumerotes?Number(z.rangs||0)*Number(z.siegesParRang||0):0;}
+function zoneFreeSeats(ev,z){var taken=takenSet(ev),n=0;
+  for(var r=0;r<Number(z.rangs||0);r++)for(var s=1;s<=Number(z.siegesParRang||0);s++)if(!taken[seatKey(z.id,r,s)])n++;
+  return n;}
+function catHasNumbered(ev,catId){var p=planOf(ev);return !!(p&&p.zones.some(function(z){return z.categorieId===catId&&z.siegesNumerotes;}));}
+function seatLabel(zoneName,row,seat){return zoneName+" · "+t("row")+" "+rowLabel(row)+" · "+t("seat")+" "+seat;}
+function hexAlpha(hex){return /^#[0-9a-fA-F]{6}$/.test(hex||"")?hex+"2e":"transparent";}
+/* Rendu générique d'un plan : categories = [{id,nom,prix,placesRestantes}] */
+function planGridHtml(plan,categories,opts){
+  opts=opts||{};
+  var zones=plan.zones.map(function(z){
+    var cat=categories.filter(function(c){return c.id===z.categorieId;})[0];
+    var left=z.siegesNumerotes&&opts.event?zoneFreeSeats(opts.event,z):(cat?Number(cat.placesRestantes||0):0);
+    var meta=(cat?esc(loc(cat.nom))+" · "+esc(fmtPrice(cat.prix)):"")
+      +" · "+esc(z.siegesNumerotes?t("numberedSeats"):t("freeSeating"))
+      +(opts.event?" · "+left+" "+esc(left===1?t("seatLeft"):t("seatsLeft")):"");
+    var inner='<strong>'+esc(loc(z.nom))+'</strong><span class="zmeta">'+meta+'</span>';
+    var style='background:'+hexAlpha(z.couleur)+';border-color:'+esc(z.couleur||"#5a6b7d");
+    var cls="zone "+(z.forme==="arc"?"arc ":"")+"pos-"+(z.position||"centre")
+      +(opts.selectedZone===z.id?" selected":"");
+    if(opts.interactive)return '<button type="button" class="'+cls+'" style="'+style+'" onclick="selectZone(\''+opts.event.id+'\',\''+z.id+'\')" aria-pressed="'+(opts.selectedZone===z.id)+'">'+inner+'</button>';
+    return '<div class="'+cls+'" style="'+style+'">'+inner+'</div>';
+  });
+  var slot=function(pos){return plan.zones.map(function(z,i){return z.position===pos?zones[i]:"";}).join("");};
+  var avant=slot("avant"),arriere=slot("arriere");
+  var mid='<div class="planmid"><div class="planslot">'+slot("gauche")+'</div>'
+    +'<div class="planslot">'+slot("centre")+'</div>'
+    +'<div class="planslot">'+slot("droite")+'</div></div>';
+  return '<div class="stage">'+esc(t("stage"))+'</div>'
+    +(avant?'<div class="planslot planrow">'+avant+'</div>':"")
+    +mid
+    +(arriere?'<div class="planslot planrow">'+arriere+'</div>':"");
+}
+function templateAsPlan(tpl){
+  var cats=tpl.categories.map(function(c,i){return{id:"tpl-c"+i,nom:loc(c.nom),prix:c.prix,placesTotal:0,placesRestantes:0};});
+  return {plan:{nom:loc(tpl.nom),zones:tpl.zones.map(function(z,i){
+      return{id:"tpl-z"+i,nom:loc(z.nom),forme:z.forme,couleur:z.couleur,position:z.position,
+        categorieId:cats[z.categorieIndex].id,siegesNumerotes:z.siegesNumerotes,rangs:z.rangs,siegesParRang:z.siegesParRang};})},
+    categories:cats};
+}
+function withExamplePlans(list){
+  list.forEach(function(ev){
+    if(ev.id==="exemple-gala"){
+      ev.plan={nom:"Salle d'exemple — plan type",siegesPris:["z-parterre:B-5","z-parterre:B-6","z-parterre:C-7","z-balcon:A-3"],
+        zones:[
+         {id:"z-parterre",nom:"Parterre",forme:"rectangle",couleur:"#b98a2f",position:"centre",categorieId:"c2",siegesNumerotes:true,rangs:6,siegesParRang:10},
+         {id:"z-balcon",nom:"Balcon",forme:"arc",couleur:"#173d61",position:"arriere",categorieId:"c1",siegesNumerotes:true,rangs:3,siegesParRang:12},
+         {id:"z-loge",nom:"Loge",forme:"rectangle",couleur:"#7a4a8c",position:"gauche",categorieId:"c2",siegesNumerotes:false,rangs:0,siegesParRang:0}]};
+    }
+    if(ev.id==="exemple-forum"){
+      ev.plan={nom:"Salle d'exemple — plan type",siegesPris:[],
+        zones:[
+         {id:"z-pleniere",nom:"Plénière",forme:"rectangle",couleur:"#173d61",position:"centre",categorieId:"c1",siegesNumerotes:true,rangs:5,siegesParRang:10},
+         {id:"z-ateliers",nom:"Ateliers",forme:"rectangle",couleur:"#176b4a",position:"droite",categorieId:"c1",siegesNumerotes:false,rangs:0,siegesParRang:0}]};
+    }
+  });
+  return list;
+}
+
 /* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
-var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:exampleEvents(),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events"};
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[]};
 var db=null,auth=null;
 function serviceReady(){return FIREBASE_READY||state.sim;}
 function isAdmin(u){return !!(u&&u.admin);}
@@ -372,7 +523,7 @@ function validationBadge(ev){var v=validationOf(ev);
 function goRegisterAssoc(){state.regType="association";go("account");}
 
 /* ---------- Navigation ---------- */
-function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;state.editId=false;state.controlMsg=null;render();window.scrollTo(0,0);}
+function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;state.editId=false;state.controlMsg=null;state.selectedZone=null;state.selectedCat=null;state.selectedSeats=[];render();window.scrollTo(0,0);}
 function setLang(l){lang=l;document.documentElement.lang=l;render();}
 function renderChrome(){
   document.getElementById("brandSub").textContent=t("sub");
@@ -400,7 +551,7 @@ function bannerHtml(){
   if(state.sim)return '<div class="banner info"><p><strong>Simulation.</strong> '+esc(t("simOn"))+'</p><button type="button" class="btn ghost small" onclick="toggleSim(false)">'+esc(t("disableSim"))+'</button></div>';
   return '<div class="banner warn"><p>'+esc(t("unavailable"))+'</p><button type="button" class="btn gold small" onclick="toggleSim(true)">'+esc(t("enableSim"))+'</button></div>';
 }
-function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=exampleEvents();}render();}
+function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];}render();}
 function msgHtml(){return state.msg?'<p class="msg '+state.msg.type+'" role="status">'+esc(state.msg.text)+'</p>':"";}
 
 /* ---------- Pages ---------- */
@@ -428,7 +579,7 @@ function homeHtml(){
   +bannerHtml()+msgHtml()
   +'<h2>'+esc(t("events"))+'</h2><p class="lead">'+esc(t("eventsLead"))+'</p>'
   +'<div class="grid">'+visibleEvents().map(eventCard).join("")+'</div>'
-  +'<section class="assocbox"><h2>'+esc(t("assocSectionT"))+'</h2><p>'+esc(t("assocSectionP"))+'</p>'
+  +'<section class="assocbox"><h2>'+esc(t("assocSectionT"))+'</h2><p>'+esc(t("assocSectionP"))+'</p><p>'+esc(t("assocPlanNote"))+'</p>'
   +'<div class="actions" style="display:flex;flex-wrap:wrap;gap:10px">'
   +'<button type="button" class="btn gold" onclick="go(\'organizer\')">'+esc(t("navOrganizer"))+'</button>'
   +(isAssoc(state.user)?"":'<button type="button" class="btn ghost" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button>')
@@ -448,13 +599,54 @@ function eventHtml(){
     else if(!serviceReady())action='<button type="button" class="btn" disabled>'+esc(t("reserve"))+'</button>';
     else if(!state.user)action='<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
     else if(stripe)action='<a class="btn gold" href="'+esc(c.lienStripe)+'" target="_blank" rel="noopener noreferrer">'+esc(t("pay"))+' — '+esc(fmtPrice(c.prix))+'</a>';
-    else action='<form onsubmit="return reserve(event,\''+ev.id+'\',\''+c.id+'\')"><label>'+esc(t("quantity"))
-      +'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="1" required></label>'
-      +'<button type="submit" class="btn gold">'+esc(t("reserve"))+'</button></form>';
-    return '<div class="panel"><h3>'+esc(loc(c.nom))+'</h3>'
+    else{
+      var mySeats=state.selectedSeats.filter(function(s){return s.categorieId===c.id;});
+      var numbered=catHasNumbered(ev,c.id);
+      action='<form onsubmit="return reserve(event,\''+ev.id+'\',\''+c.id+'\')">'
+      +(numbered
+        ?(mySeats.length
+          ?'<p><strong>'+esc(t("selectedSeats"))+' ('+mySeats.length+') :</strong><br>'+mySeats.map(function(s){return esc(s.label);}).join("<br>")+'</p>'
+          :'<p class="hint">'+esc(t("noSeatChosen"))+'</p>')
+          +'<input type="hidden" name="qte" value="'+Math.max(1,mySeats.length)+'">'
+        :'<label>'+esc(t("quantity"))+'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="1" required></label>')
+      +'<button type="submit" class="btn gold">'+esc(t("reserve"))+(numbered&&mySeats.length?" ("+mySeats.length+")":"")+'</button></form>';
+    }
+    return '<div class="panel catpanel'+(state.selectedCat===c.id?" selectedcat":"")+'" id="cat-'+esc(c.id)+'"><h3>'+esc(loc(c.nom))+'</h3>'
       +'<p><strong>'+esc(t("price"))+' : '+esc(fmtPrice(c.prix))+'</strong> · '+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</p>'
       +'<p class="hint">'+esc(stripe?t("payNote"):(paid?t("paidNoStripe"):t("freeNote")))+'</p>'+action+'</div>';
   }).join("");
+  var plan=planOf(ev),planSection="";
+  if(plan){
+    var selZone=plan.zones.filter(function(z){return z.id===state.selectedZone;})[0];
+    var seatMap="";
+    if(selZone&&selZone.siegesNumerotes){
+      var taken=takenSet(ev),picked={};
+      state.selectedSeats.forEach(function(s){picked[s.key]=true;});
+      var rowsHtml="";
+      for(var r=0;r<Number(selZone.rangs||0);r++){
+        rowsHtml+='<div class="seatrow"><span class="rowlab">'+esc(t("row"))+' '+rowLabel(r)+'</span>';
+        for(var s=1;s<=Number(selZone.siegesParRang||0);s++){
+          var key=seatKey(selZone.id,r,s),isTaken=!!taken[key],isPicked=!!picked[key];
+          rowsHtml+='<button type="button" class="seat'+(isTaken?" taken":(isPicked?" picked":""))+'" '
+            +(isTaken?"disabled":"")+' aria-pressed="'+isPicked+'" aria-label="'+esc(seatLabel(loc(selZone.nom),r,s))+(isTaken?" — "+esc(t("seatTaken")):"")+'" '
+            +'onclick="toggleSeat(\''+ev.id+'\',\''+selZone.id+'\','+r+','+s+')">'+s+'</button>';
+        }
+        rowsHtml+='</div>';
+      }
+      seatMap='<div class="seatmap" id="seatMap"><h3>'+esc(t("chooseSeats"))+' — '+esc(loc(selZone.nom))+'</h3>'
+      +'<div class="legend"><span><span class="sw"></span>'+esc(t("seatFree"))+'</span>'
+      +'<span><span class="sw" style="background:var(--line);border-color:var(--line)"></span>'+esc(t("seatTaken"))+'</span>'
+      +'<span><span class="sw" style="background:var(--gold);border-color:var(--gold)"></span>'+esc(t("seatPicked"))+'</span></div>'
+      +rowsHtml
+      +(state.selectedSeats.length?'<p><strong>'+esc(t("selectedSeats"))+' :</strong> '+state.selectedSeats.map(function(x){return esc(x.label);}).join(" · ")+'</p>':"")
+      +'</div>';
+    }
+    planSection='<section class="planwrap"><h2>'+esc(t("planT"))+(plan.nom?' — '+esc(plan.nom):"")+'</h2>'
+    +'<p class="hint">'+esc(t("planHint"))+'</p>'
+    +planGridHtml(plan,ev.categories,{interactive:isPublished(ev)&&!closed,event:ev,selectedZone:state.selectedZone})
+    +seatMap
+    +'<p class="hint" style="margin-top:14px">'+esc(t("planModelNote"))+'</p></section>';
+  }
   return '<button type="button" class="btn ghost small" onclick="go(\'home\')">'+esc(t("back"))+'</button>'
   +'<div style="height:16px"></div>'+bannerHtml()+msgHtml()
   +(ev.exemple?'<span class="badge">'+esc(t("example"))+'</span><div style="height:10px"></div>':"")
@@ -466,17 +658,47 @@ function eventHtml(){
   +(!isPublished(ev)?'<p>'+validationBadge(ev)+'</p>':"")
   +'<p class="lead">'+esc(loc(ev.description))+'</p>'
   +(!state.user&&serviceReady()&&!closed?'<p class="msg warn">'+esc(t("needAccount"))+'</p>':"")
+  +planSection
   +'<h2>'+esc(t("categories"))+'</h2><div class="grid">'+cats+'</div>';
+}
+function selectZone(eventId,zoneId){
+  var ev=findEvent(eventId);if(!ev||!planOf(ev))return;
+  var zone=ev.plan.zones.filter(function(z){return z.id===zoneId;})[0];if(!zone)return;
+  state.selectedZone=zoneId;state.selectedCat=zone.categorieId;
+  if(!zone.siegesNumerotes)state.selectedSeats=[];
+  render();
+  var target=document.getElementById(zone.siegesNumerotes?"seatMap":"cat-"+zone.categorieId);
+  if(target){target.scrollIntoView({behavior:"smooth",block:"center"});
+    if(!zone.siegesNumerotes){var q=target.querySelector("[name=qte]");if(q&&q.type==="number")q.focus({preventScroll:true});}}
+}
+function toggleSeat(eventId,zoneId,row,seat){
+  var ev=findEvent(eventId);if(!ev||!planOf(ev))return;
+  var zone=ev.plan.zones.filter(function(z){return z.id===zoneId;})[0];if(!zone)return;
+  var key=seatKey(zoneId,row,seat);
+  if(takenSet(ev)[key])return;
+  var i=state.selectedSeats.findIndex(function(s){return s.key===key;});
+  if(i>=0)state.selectedSeats.splice(i,1);
+  else{
+    /* Une réservation = une catégorie : changer de catégorie repart à zéro. */
+    if(state.selectedSeats.length&&state.selectedSeats[0].categorieId!==zone.categorieId)state.selectedSeats=[];
+    if(state.selectedSeats.length>=10){state.msg={type:"warn",text:t("maxSeats")};render();return;}
+    state.selectedSeats.push({key:key,zoneId:zoneId,categorieId:zone.categorieId,
+      label:seatLabel(loc(zone.nom),row,seat)});
+  }
+  state.selectedZone=zoneId;state.selectedCat=zone.categorieId;state.msg=null;
+  render();
+  var sm=document.getElementById("seatMap");if(sm)sm.scrollIntoView({behavior:"smooth",block:"center"});
 }
 function statusLabel(s){return s==="Entré"?t("entered"):(s==="Annulé"?t("cancelled"):t("reserved"));}
 function ticketHtml(b){
   /* Contenu QR en ASCII sans accents : encodage fiable par la librairie locale. */
-  var qrText=("Global Alliance | "+b.numero+" | "+b.evenementTitre+" | "+b.categorie+" | x"+b.quantite+" | "+b.statut+(b.exemple?" | EXEMPLE":""))
+  var qrText=("Global Alliance | "+b.numero+" | "+b.evenementTitre+" | "+b.categorie+" | x"+b.quantite+(b.siegeLabel?" | "+b.siegeLabel:"")+" | "+b.statut+(b.exemple?" | EXEMPLE":""))
     .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g,"");
   return '<article class="ticket"><div>'
   +(b.exemple?'<span class="badge">'+esc(t("example"))+'</span><div style="height:8px"></div>':"")
   +'<h3>'+esc(b.evenementTitre)+'</h3>'
   +'<p>'+esc(t("category"))+' : '+esc(b.categorie)+' · '+esc(t("quantity"))+' : '+b.quantite+'</p>'
+  +(b.siegeLabel?'<p>'+esc(t("yourSeat"))+' : <strong>'+esc(b.siegeLabel)+'</strong></p>':"")
   +'<p>'+esc(t("ticketNo"))+' : <strong>'+esc(b.numero)+'</strong></p>'
   +'<p>'+esc(t("status"))+' : <span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></p>'
   +(b.statut==="Réservé"?'<button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button>':"")
@@ -607,16 +829,45 @@ function adminHtml(){
     +(state.sim?'<button type="button" class="btn gold" onclick="demoAdmin()">'+esc(t("demoAdmin"))+'</button>':"")+'</div>';
   }
   var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
-  if(isAdmin(u))tabs.push(["members",t("tabMembers")]);
+  if(isAdmin(u))tabs.push(["plans",t("tabPlans")],["members",t("tabMembers")]);
   var tabBar='<div class="tabs">'+tabs.map(function(x){
     return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var body="";
   if(state.adminTab==="events")body=can(u,"evenements")?adminEventsHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="participants")body=adminParticipantsHtml();
   else if(state.adminTab==="control")body=can(u,"controle")?adminControlHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
+  else if(state.adminTab==="plans"&&isAdmin(u))body=adminPlansHtml();
   else if(state.adminTab==="members"&&isAdmin(u))body=adminMembersHtml();
   else body=adminEventsHtml();
   return head+tabBar+body+'<p class="hint">'+esc(t("limitNote"))+'</p>';
+}
+
+function adminPlansHtml(){
+  var templates=PLAN_TEMPLATES.map(function(tpl){
+    var conv=templateAsPlan(tpl);
+    return '<div class="panel"><h3>'+esc(loc(tpl.nom))+'</h3><p class="hint">'+esc(loc(tpl.description))+'</p>'
+    +planGridHtml(conv.plan,conv.categories,{})
+    +'<p class="hint">'+esc(t("useInEvent"))+'</p></div>';}).join("");
+  var saved=state.plansBiblio.length?state.plansBiblio.map(function(pl){
+    var cats=(pl.categories||[]).map(function(c,i){return{id:"bib-c"+i,nom:c.nom,prix:c.prix,placesTotal:0,placesRestantes:0};});
+    var plan={nom:pl.nom,zones:(pl.zones||[]).map(function(z,i){
+      return Object.assign({},z,{id:"bib-z"+i,categorieId:(cats[z.categorieIndex]||cats[0]||{}).id||""});})};
+    return '<div class="panel"><h3>'+esc(pl.nom)+'</h3>'
+    +planGridHtml(plan,cats,{})
+    +'<p class="hint">'+esc(t("useInEvent"))+'</p>'
+    +'<button type="button" class="btn danger small" onclick="deleteLibraryPlan(\''+esc(pl.id)+'\')">'+esc(t("deletePlan"))+'</button></div>';}).join("")
+    :'<div class="panel"><p>'+esc(t("noSavedPlans"))+'</p></div>';
+  return '<div class="panel"><h2>'+esc(t("libraryT"))+'</h2><p class="lead">'+esc(t("libraryLead"))+'</p></div>'
+  +'<h2>'+esc(t("builtinTemplates"))+'</h2><div class="templategrid">'+templates+'</div>'
+  +'<h2 style="margin-top:26px">'+esc(t("savedPlans"))+'</h2><div class="templategrid">'+saved+'</div>';
+}
+function deleteLibraryPlan(id){
+  if(!isAdmin(state.user))return;
+  var done=function(){state.plansBiblio=state.plansBiblio.filter(function(p){return p.id!==id;});
+    state.msg={type:"ok",text:t("planDeleted")};render();};
+  if(FIREBASE_READY&&db)db.collection("plansBibliotheque").doc(id).delete().then(done)
+    .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  else done();
 }
 function demoAdmin(){
   if(!state.user)return;
@@ -654,10 +905,11 @@ function adminEventsHtml(){
   +'<div class="panel"><p class="hint">'+esc(t("stripeAdminNote"))+'</p></div>'
   +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
 }
-function editEvent(id){state.editId=id;state.orgTab="events";render();var f=document.getElementById("eventForm");if(f)f.scrollIntoView({behavior:"smooth"});}
+function editEvent(id){state.editId=id;state.orgTab="events";render();refreshPlanPreview();var f=document.getElementById("eventForm");if(f)f.scrollIntoView({behavior:"smooth"});}
 function catRowHtml(c,i){
   c=c||{nom:"",prix:0,placesTotal:50,placesRestantes:50,lienStripe:""};
   return '<div class="catrow" data-catrow>'
+  +'<input type="hidden" name="catId" value="'+esc(c.id||"")+'">'
   +'<label>'+esc(t("catName"))+'<input name="catNom" value="'+esc(loc(c.nom))+'" required></label>'
   +'<label>'+esc(t("price"))+' (€)<input name="catPrix" type="number" min="0" step="0.01" value="'+Number(c.prix||0)+'"></label>'
   +'<label>'+esc(t("seatsTotal"))+'<input name="catTotal" type="number" min="0" value="'+Number(c.placesTotal||0)+'"></label>'
@@ -665,11 +917,157 @@ function catRowHtml(c,i){
   +'<label>'+esc(t("stripeLink"))+'<input name="catStripe" type="url" placeholder="https://buy.stripe.com/…" value="'+esc(c.lienStripe||"")+'"></label>'
   +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-catrow]\').remove()">'+esc(t("removeCat"))+'</button></div>';
 }
+/* ---------- Éditeur de plan de salle ---------- */
+function zoneRowHtml(z,catNames,catIndex){
+  z=z||{nom:"",forme:"rectangle",couleur:"#173d61",position:"centre",siegesNumerotes:false,rangs:5,siegesParRang:10};
+  var posOpts=[["avant","posAvant"],["gauche","posGauche"],["centre","posCentre"],["droite","posDroite"],["arriere","posArriere"]];
+  return '<div class="zonerow" data-zonerow>'
+  +'<input type="hidden" name="zoneId" value="'+esc(z.id||"")+'">'
+  +'<label>'+esc(t("zoneName"))+'<input name="zoneNom" value="'+esc(loc(z.nom))+'"></label>'
+  +'<label>'+esc(t("zoneShape"))+'<select name="zoneForme">'
+  +'<option value="rectangle"'+(z.forme!=="arc"?" selected":"")+'>'+esc(t("shapeRect"))+'</option>'
+  +'<option value="arc"'+(z.forme==="arc"?" selected":"")+'>'+esc(t("shapeArc"))+'</option></select></label>'
+  +'<label>'+esc(t("zoneColor"))+'<input name="zoneCouleur" type="color" value="'+esc(/^#[0-9a-fA-F]{6}$/.test(z.couleur||"")?z.couleur:"#173d61")+'"></label>'
+  +'<label>'+esc(t("zoneCat"))+'<select name="zoneCat">'
+  +(catNames||[]).map(function(n,i){return '<option value="'+i+'"'+(i===catIndex?" selected":"")+'>'+esc(n)+'</option>';}).join("")
+  +'</select></label>'
+  +'<label>'+esc(t("zonePos"))+'<select name="zonePos">'
+  +posOpts.map(function(p){return '<option value="'+p[0]+'"'+(z.position===p[0]?" selected":"")+'>'+esc(t(p[1]))+'</option>';}).join("")
+  +'</select></label>'
+  +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-zonerow]\').remove();refreshPlanPreview()">'+esc(t("removeZone"))+'</button>'
+  +'<div class="zsub">'
+  +'<label class="check" style="flex:1 1 220px"><input type="checkbox" name="zoneNumerote" '+(z.siegesNumerotes?"checked":"")+'> '+esc(t("zoneNumbered"))+'</label>'
+  +'<label>'+esc(t("rowsCount"))+'<input name="zoneRangs" type="number" min="1" max="40" value="'+Number(z.rangs||5)+'"></label>'
+  +'<label>'+esc(t("seatsPerRow"))+'<input name="zoneSieges" type="number" min="1" max="60" value="'+Number(z.siegesParRang||10)+'"></label>'
+  +'</div></div>';
+}
+function collectCats(f){
+  return [].slice.call(f.querySelectorAll("[data-catrow]")).map(function(r,i){return{
+    id:r.querySelector("[name=catId]").value||("c"+(i+1)+"-"+Date.now().toString(36)+i),
+    nom:r.querySelector("[name=catNom]").value.trim(),
+    prix:Number(r.querySelector("[name=catPrix]").value||0),
+    placesTotal:Number(r.querySelector("[name=catTotal]").value||0),
+    placesRestantes:Number(r.querySelector("[name=catRest]").value||0),
+    lienStripe:r.querySelector("[name=catStripe]").value.trim()};});
+}
+function collectPlan(f,cats,existing){
+  var on=f.planActif&&f.planActif.checked;
+  if(!on)return null;
+  var zones=[].slice.call(f.querySelectorAll("[data-zonerow]")).map(function(r,i){
+    var catIdx=parseInt(r.querySelector("[name=zoneCat]").value,10)||0;
+    var numbered=r.querySelector("[name=zoneNumerote]").checked;
+    return{id:r.querySelector("[name=zoneId]").value||("z"+(i+1)+"-"+Date.now().toString(36)+i),
+      nom:r.querySelector("[name=zoneNom]").value.trim()||("Zone "+(i+1)),
+      forme:r.querySelector("[name=zoneForme]").value,
+      couleur:r.querySelector("[name=zoneCouleur]").value,
+      position:r.querySelector("[name=zonePos]").value,
+      categorieId:(cats[catIdx]||cats[0]||{}).id||"",
+      siegesNumerotes:numbered,
+      rangs:numbered?Math.min(40,Math.max(1,Number(r.querySelector("[name=zoneRangs]").value||1))):0,
+      siegesParRang:numbered?Math.min(60,Math.max(1,Number(r.querySelector("[name=zoneSieges]").value||1))):0};});
+  if(!zones.length)return null;
+  return{nom:f.planNom.value.trim(),
+    siegesPris:(existing&&existing.plan&&existing.plan.siegesPris)||[],
+    zones:zones};
+}
+function refreshPlanPreview(){
+  var box=document.getElementById("planPreview");if(!box)return;
+  var f=box.closest("form");if(!f)return;
+  var cats=collectCats(f);
+  [].slice.call(f.querySelectorAll("[data-zonerow] [name=zoneCat]")).forEach(function(sel){
+    var cur=sel.value;
+    sel.innerHTML=cats.map(function(c,i){return '<option value="'+i+'">'+esc(c.nom||("Catégorie "+(i+1)))+'</option>';}).join("");
+    sel.value=cur<cats.length?cur:"0";
+  });
+  var plan=collectPlan(f,cats,null);
+  box.innerHTML=plan?'<h3>'+esc(t("planPreview"))+(plan.nom?' — '+esc(plan.nom):"")+'</h3>'
+    +planGridHtml(plan,cats,{})+'<p class="hint">'+esc(t("planModelNote"))+'</p>':"";
+}
+function addZoneRow(){
+  var f=document.querySelector("#eventForm form");if(!f)return;
+  var cats=collectCats(f);
+  var d=document.createElement("div");
+  d.innerHTML=zoneRowHtml(null,cats.map(function(c){return c.nom;}),0);
+  document.getElementById("zoneRows").appendChild(d.firstChild);
+  if(f.planActif)f.planActif.checked=true;
+  refreshPlanPreview();
+}
+function applyPlanSource(){
+  var sel=document.getElementById("planSource");if(!sel||!sel.value)return;
+  var f=sel.closest("form");var src=null;
+  if(sel.value.indexOf("tpl:")===0){
+    var tpl=PLAN_TEMPLATES.filter(function(x){return x.id===sel.value.slice(4);})[0];
+    if(tpl)src={nom:loc(tpl.nom),
+      categories:tpl.categories.map(function(c){return{nom:loc(c.nom),prix:c.prix};}),
+      zones:tpl.zones.map(function(z){return Object.assign({},z,{nom:loc(z.nom)});})};
+  }else if(sel.value.indexOf("bib:")===0){
+    var saved=state.plansBiblio.filter(function(x){return x.id===sel.value.slice(4);})[0];
+    if(saved)src=saved;
+  }
+  if(!src)return;
+  var cats=src.categories.map(function(c,i){
+    var seats=src.zones.filter(function(z){return z.categorieIndex===i&&z.siegesNumerotes;})
+      .reduce(function(s,z){return s+Number(z.rangs||0)*Number(z.siegesParRang||0);},0);
+    var total=seats||50;
+    return{nom:c.nom,prix:Number(c.prix||0),placesTotal:total,placesRestantes:total,lienStripe:""};});
+  document.getElementById("catRows").innerHTML=cats.map(catRowHtml).join("");
+  document.getElementById("zoneRows").innerHTML=src.zones.map(function(z){
+    return zoneRowHtml(z,cats.map(function(c){return c.nom;}),z.categorieIndex||0);}).join("");
+  f.planActif.checked=true;f.planNom.value=src.nom||"";
+  refreshPlanPreview();
+}
+function savePlanToLibrary(){
+  var f=document.querySelector("#eventForm form");if(!f||!isAdmin(state.user))return;
+  var cats=collectCats(f),plan=collectPlan(f,cats,null);
+  var msgEl=document.getElementById("libraryMsg");
+  var show=function(type,text){if(msgEl){msgEl.className="msg "+type;msgEl.textContent=text;}};
+  if(!plan){show("warn",t("planEnable"));return;}
+  if(!plan.nom){show("warn",t("planName"));f.planNom.focus();return;}
+  var data={nom:plan.nom,
+    categories:cats.map(function(c){return{nom:c.nom,prix:c.prix};}),
+    zones:plan.zones.map(function(z){return{nom:z.nom,forme:z.forme,couleur:z.couleur,position:z.position,
+      categorieIndex:Math.max(0,cats.findIndex(function(c){return c.id===z.categorieId;})),
+      siegesNumerotes:z.siegesNumerotes,rangs:z.rangs,siegesParRang:z.siegesParRang};}),
+    creePar:state.user.id,creeLe:new Date().toISOString()};
+  if(FIREBASE_READY&&db){
+    db.collection("plansBibliotheque").add(data).then(function(ref){
+      state.plansBiblio.push(Object.assign({id:ref.id},data));show("ok",t("savedToLibrary"));
+    }).catch(function(){show("bad",t("errGeneric"));});
+  }else{
+    state.plansBiblio.push(Object.assign({id:"plan-"+Date.now().toString(36)},data));
+    show("ok",t("savedToLibrary"));
+  }
+}
+function planEditorHtml(ev,cats){
+  var plan=ev?planOf(ev):null;
+  var catNames=cats.map(function(c){return loc(c.nom);});
+  var zoneRows=plan?plan.zones.map(function(z){
+      var idx=cats.findIndex(function(c){return c.id===z.categorieId;});
+      return zoneRowHtml(z,catNames,idx<0?0:idx);}).join("")
+    :zoneRowHtml({nom:"Parterre",forme:"rectangle",couleur:"#b98a2f",position:"centre",siegesNumerotes:true,rangs:6,siegesParRang:10},catNames,0);
+  return '<h3>'+esc(t("planEditor"))+'</h3>'
+  +'<label class="check"><input type="checkbox" name="planActif" '+(plan?"checked":"")+'> '+esc(t("planEnable"))+'</label>'
+  +'<label>'+esc(t("planName"))+'<input name="planNom" value="'+esc(plan?plan.nom||"":"")+'" placeholder="'+esc(t("place"))+'"></label>'
+  +'<label>'+esc(t("planTemplate"))+'<span style="display:flex;gap:8px;flex-wrap:wrap">'
+  +'<select id="planSource" style="flex:1 1 260px"><option value="">—</option>'
+  +'<optgroup label="'+esc(t("builtinTemplates"))+'">'
+  +PLAN_TEMPLATES.map(function(tpl){return '<option value="tpl:'+tpl.id+'">'+esc(loc(tpl.nom))+'</option>';}).join("")
+  +'</optgroup>'
+  +(state.plansBiblio.length?'<optgroup label="'+esc(t("savedPlans"))+'">'
+    +state.plansBiblio.map(function(p){return '<option value="bib:'+esc(p.id)+'">'+esc(p.nom)+'</option>';}).join("")+'</optgroup>':"")
+  +'</select><button type="button" class="btn ghost" onclick="applyPlanSource()">'+esc(t("applyTemplate"))+'</button></span></label>'
+  +'<p class="hint">'+esc(t("templateWarn"))+'</p>'
+  +'<h3>'+esc(t("zones"))+'</h3><div id="zoneRows" style="display:grid;gap:12px">'+zoneRows+'</div>'
+  +'<button type="button" class="btn ghost" onclick="addZoneRow()">'+esc(t("addZone"))+'</button>'
+  +'<p class="hint">'+esc(t("planCapacityHint"))+'</p>'
+  +'<div class="planpreview" id="planPreview"></div>'
+  +(isAdmin(state.user)?'<p id="libraryMsg" role="status"></p><button type="button" class="btn ghost" onclick="savePlanToLibrary()">'+esc(t("saveToLibrary"))+'</button>':"");
+}
 function eventFormHtml(){
   var ev=state.editId?findEvent(state.editId):null;
   var cats=ev?ev.categories:[{nom:"Entrée libre",prix:0,placesTotal:50,placesRestantes:50,lienStripe:""}];
   return '<div class="panel" id="eventForm"><h2>'+esc(ev?t("editEvent"):t("newEvent"))+'</h2>'
-  +'<form onsubmit="return saveEvent(event)">'
+  +'<form onsubmit="return saveEvent(event)" oninput="refreshPlanPreview()" onchange="refreshPlanPreview()">'
   +'<label>'+esc(t("title"))+'<input name="titre" required value="'+esc(ev?loc(ev.titre):"")+'"></label>'
   +'<label>'+esc(t("description"))+'<textarea name="description" required>'+esc(ev?loc(ev.description):"")+'</textarea></label>'
   +'<label>'+esc(t("date"))+'<input name="date" type="datetime-local" required value="'+esc(ev?String(ev.date).slice(0,16):"")+'"></label>'
@@ -681,20 +1079,14 @@ function eventFormHtml(){
   +'<h3>'+esc(t("categories"))+'</h3><div id="catRows" style="display:grid;gap:12px">'+cats.map(catRowHtml).join("")+'</div>'
   +'<button type="button" class="btn ghost" onclick="addCatRow()">'+esc(t("addCat"))+'</button>'
   +'<p class="hint">'+esc(t("stripeAdminNote"))+'</p>'
+  +planEditorHtml(ev,cats)
   +'<button type="submit" class="btn gold">'+esc(t("save"))+'</button></form></div>';
 }
-function addCatRow(){var d=document.createElement("div");d.innerHTML=catRowHtml(null,0);document.getElementById("catRows").appendChild(d.firstChild);}
+function addCatRow(){var d=document.createElement("div");d.innerHTML=catRowHtml(null,0);document.getElementById("catRows").appendChild(d.firstChild);refreshPlanPreview();}
 function saveEvent(e){
   e.preventDefault();var f=e.target;
-  var rows=[].slice.call(f.querySelectorAll("[data-catrow]"));
-  if(!rows.length)return false;
-  var cats=rows.map(function(r,i){return{
-    id:"c"+(i+1)+"-"+Date.now().toString(36),
-    nom:r.querySelector("[name=catNom]").value.trim(),
-    prix:Number(r.querySelector("[name=catPrix]").value||0),
-    placesTotal:Number(r.querySelector("[name=catTotal]").value||0),
-    placesRestantes:Number(r.querySelector("[name=catRest]").value||0),
-    lienStripe:r.querySelector("[name=catStripe]").value.trim()};});
+  var cats=collectCats(f);
+  if(!cats.length)return false;
   var existing=state.editId?findEvent(state.editId):null;
   var u=state.user;
   var validation;
@@ -706,7 +1098,7 @@ function saveEvent(e){
     exemple:can(u,"evenements")?!!(f.exemple&&f.exemple.checked):!!(existing&&existing.exemple),
     proprietaireId:existing?(existing.proprietaireId||""):(u?u.id:""),
     organisateurNom:existing?(existing.organisateurNom||""):(isAssoc(u)?displayName(u):"Global Alliance"),
-    statutValidation:validation,categories:cats};
+    statutValidation:validation,categories:cats,plan:collectPlan(f,cats,existing)};
   var finish=function(){state.msg={type:"ok",text:validation==="en attente"?t("eventPendingMsg"):t("eventPublishedMsg")};state.editId=false;render();};
   if(FIREBASE_READY&&db){
     var p=state.editId?db.collection("evenements").doc(state.editId).set(data,{merge:true})
@@ -748,7 +1140,7 @@ function participantsHtml(eventsList){
   +'</select></label><div style="height:16px"></div>'
   +(list.length?list.map(function(b){
       return '<div class="rowline"><p><strong>'+esc(holderName(b.userId,b))+'</strong><br><span class="hint">'
-      +esc(b.categorie)+' · x'+b.quantite+' · '+esc(b.numero)+'</span></p>'
+      +esc(b.categorie)+' · x'+b.quantite+(b.siegeLabel?' · '+esc(b.siegeLabel):"")+' · '+esc(b.numero)+'</span></p>'
       +'<span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></div>';}).join("")
     :'<p>'+esc(t("noParticipants"))+'</p>')
   +'</div>';
@@ -772,7 +1164,7 @@ function checkEntry(e){
     else if(b.statut==="Annulé")state.controlMsg={type:"bad",text:t("entryCancelled")+" ("+b.numero+")"};
     else{
       b.statut="Entré";b.entreLe=new Date().toISOString();
-      state.controlMsg={type:"ok",text:t("entryOk")+" "+b.evenementTitre+" · "+b.categorie+" · x"+b.quantite+" ("+b.numero+")"};
+      state.controlMsg={type:"ok",text:t("entryOk")+" "+b.evenementTitre+" · "+b.categorie+" · x"+b.quantite+(b.siegeLabel?" · "+b.siegeLabel:"")+" ("+b.numero+")"};
       if(FIREBASE_READY&&db)db.collection("billets").doc(b.id).update({statut:"Entré",entreLe:b.entreLe}).catch(function(){});
     }
     render();
@@ -931,6 +1323,10 @@ LEGAL.privacy.fr[1].push("Comptes associations : le nom, l'adresse, la ville, le
 LEGAL.privacy.en[1].push("Association accounts: name, address, city, field, contact, presentation and any RNA/SIRET number are stored to identify the organising association. An event's participant list is visible only to the organising association and the Global Alliance administration.");
 LEGAL.privacy.es[1].push("Cuentas de asociaciones: el nombre, la dirección, la ciudad, el ámbito, el contacto, la presentación y el posible número RNA/SIRET se guardan para identificar a la asociación organizadora. La lista de participantes de un evento solo es visible para la asociación organizadora y la administración de Global Alliance.");
 LEGAL.privacy.de[1].push("Vereinskonten: Name, Adresse, Stadt, Bereich, Kontaktperson, Vorstellung und eine etwaige RNA-/SIRET-Nummer werden zur Identifizierung des veranstaltenden Vereins gespeichert. Die Teilnehmerliste einer Veranstaltung ist nur für den veranstaltenden Verein und die Verwaltung der Global Alliance sichtbar.");
+LEGAL.cgu.fr[1].push("Plans de salle : lorsqu'un événement propose un plan, les zones et sièges numérotés sont dessinés par l'organisateur à titre indicatif ; ce ne sont pas les plans officiels des salles. Le siège indiqué sur votre billet est celui que vous avez choisi ; les places déjà réservées sont grisées et ne peuvent pas être choisies.");
+LEGAL.cgu.en[1].push("Venue plans: when an event offers a plan, zones and numbered seats are drawn by the organiser for guidance; they are not the venues' official plans. The seat shown on your ticket is the one you chose; already-booked seats are greyed out and cannot be chosen.");
+LEGAL.cgu.es[1].push("Planos de sala: cuando un evento ofrece un plano, las zonas y los asientos numerados son dibujados por el organizador a título orientativo; no son los planos oficiales de las salas. La plaza indicada en su entrada es la que usted eligió; las plazas ya reservadas aparecen en gris y no pueden elegirse.");
+LEGAL.cgu.de[1].push("Saalpläne: Bietet eine Veranstaltung einen Plan, werden Zonen und nummerierte Sitze vom Veranstalter zur Orientierung gezeichnet; es sind nicht die offiziellen Pläne der Säle. Der auf Ihrem Ticket angegebene Sitz ist der von Ihnen gewählte; bereits reservierte Plätze sind grau und nicht wählbar.");
 function legalHtml(kind){
   var data=(LEGAL[kind][lang]||LEGAL[kind].fr);
   return '<article class="panel legal"><h1 class="page">'+esc(data[0])+'</h1>'
@@ -1002,36 +1398,73 @@ function reserve(e,eventId,catId){
   e.preventDefault();
   var ev=findEvent(eventId);if(!ev||!state.user||!isPublished(ev))return false;
   var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return false;
-  var qte=Math.max(1,parseInt(e.target.qte.value,10)||1);
+  var seats=state.selectedSeats.filter(function(s){return s.categorieId===catId;});
+  var numbered=catHasNumbered(ev,catId);
+  if(numbered&&!seats.length){state.msg={type:"warn",text:t("mustChooseSeats")};render();
+    var pw=document.querySelector(".planwrap");if(pw)pw.scrollIntoView({behavior:"smooth"});return false;}
+  var taken=takenSet(ev);
+  if(seats.some(function(s){return taken[s.key];})){
+    state.msg={type:"bad",text:t("seatTakenErr")};state.selectedSeats=[];render();return false;}
+  var qte=seats.length?seats.length:Math.max(1,parseInt(e.target.qte.value,10)||1);
   if(qte>Number(cat.placesRestantes||0)){state.msg={type:"bad",text:t("notEnough")};render();return false;}
+  var seatKeys=seats.map(function(s){return s.key;});
+  var zoneNames=[];seats.forEach(function(s){
+    var z=ev.plan.zones.filter(function(x){return x.id===s.zoneId;})[0];
+    if(z&&zoneNames.indexOf(loc(z.nom))<0)zoneNames.push(loc(z.nom));});
   var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
     userId:state.user.id,titulaireNom:displayName(state.user),
     organisateurId:ev.proprietaireId||"",evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
-    categorie:loc(cat.nom),quantite:qte,numero:newNumero(),statut:"Réservé",creeLe:new Date().toISOString()};
+    categorie:loc(cat.nom),categorieId:cat.id,quantite:qte,numero:newNumero(),statut:"Réservé",
+    zoneNom:zoneNames.join(", "),siegeIds:seatKeys,
+    siegeLabel:seats.map(function(s){return s.label;}).join(" · "),
+    creeLe:new Date().toISOString()};
   var applyLocal=function(){
     cat.placesRestantes=Number(cat.placesRestantes)-qte;
-    state.billets.push(billet);
-    state.msg={type:"ok",text:t("reservedOk")};go("tickets");
+    if(ev.plan&&seatKeys.length)ev.plan.siegesPris=((ev.plan.siegesPris)||[]).concat(seatKeys);
+    state.billets.push(billet);state.selectedSeats=[];state.selectedZone=null;
+    go("tickets");state.msg={type:"ok",text:t("reservedOk")};render();
   };
-  if(FIREBASE_READY&&db){
+  if(FIREBASE_READY&&db&&!ev.exemple){
     var ref=db.collection("evenements").doc(ev.id);
     db.runTransaction(function(tx){
       return tx.get(ref).then(function(doc){
-        if(doc.exists){
-          var cats=doc.data().categories||[];
-          var idx=cats.findIndex(function(c){return c.id===catId;});
-          if(idx<0||Number(cats[idx].placesRestantes||0)<qte)throw new Error("places");
-          cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
-          tx.update(ref,{categories:cats});
+        if(!doc.exists)throw new Error("places");
+        var data=doc.data(),cats=data.categories||[];
+        var idx=cats.findIndex(function(c){return c.id===catId;});
+        if(idx<0||Number(cats[idx].placesRestantes||0)<qte)throw new Error("places");
+        var plan=data.plan||null;
+        if(seatKeys.length){
+          var pris=(plan&&plan.siegesPris)||[];
+          if(seatKeys.some(function(k){return pris.indexOf(k)>=0;}))throw new Error("siege");
+          plan=Object.assign({},plan,{siegesPris:pris.concat(seatKeys)});
         }
+        cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
+        tx.update(ref,plan?{categories:cats,plan:plan}:{categories:cats});
         tx.set(db.collection("billets").doc(billet.id),{
           userId:billet.userId,titulaireNom:billet.titulaireNom,organisateurId:billet.organisateurId,
           evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
-          exemple:billet.exemple,categorie:billet.categorie,quantite:billet.quantite,
-          numero:billet.numero,statut:billet.statut,creeLe:billet.creeLe});
+          exemple:billet.exemple,categorie:billet.categorie,categorieId:billet.categorieId,
+          quantite:billet.quantite,numero:billet.numero,statut:billet.statut,
+          zoneNom:billet.zoneNom,siegeIds:billet.siegeIds,siegeLabel:billet.siegeLabel,
+          creeLe:billet.creeLe});
       });
     }).then(applyLocal).catch(function(err){
-      state.msg={type:"bad",text:err&&err.message==="places"?t("notEnough"):t("errGeneric")};render();});
+      state.msg={type:"bad",text:err&&err.message==="places"?t("notEnough")
+        :(err&&err.message==="siege"?t("seatTakenErr"):t("errGeneric"))};
+      if(err&&err.message==="siege")state.selectedSeats=[];
+      loadEventsFirestore().then(function(){render();});});
+    return false;
+  }
+  if(FIREBASE_READY&&db&&ev.exemple){
+    /* Événement d'exemple : billet étiqueté, aucun document événement à décompter. */
+    db.collection("billets").doc(billet.id).set({
+      userId:billet.userId,titulaireNom:billet.titulaireNom,organisateurId:billet.organisateurId,
+      evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
+      exemple:true,categorie:billet.categorie,categorieId:billet.categorieId,
+      quantite:billet.quantite,numero:billet.numero,statut:billet.statut,
+      zoneNom:billet.zoneNom,siegeIds:billet.siegeIds,siegeLabel:billet.siegeLabel,
+      creeLe:billet.creeLe}).then(applyLocal)
+      .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
     return false;
   }
   applyLocal();
@@ -1043,8 +1476,10 @@ function cancelTicket(id){
   var applyLocal=function(){
     b.statut="Annulé";
     var ev=findEvent(b.evenementId);
-    if(ev){var cat=ev.categories.filter(function(c){return loc(c.nom)===b.categorie;})[0];
-      if(cat)cat.placesRestantes=Math.min(Number(cat.placesTotal||0),Number(cat.placesRestantes||0)+b.quantite);}
+    if(ev){var cat=ev.categories.filter(function(c){return c.id===b.categorieId||loc(c.nom)===b.categorie;})[0];
+      if(cat)cat.placesRestantes=Math.min(Number(cat.placesTotal||0),Number(cat.placesRestantes||0)+b.quantite);
+      if(ev.plan&&(b.siegeIds||[]).length)
+        ev.plan.siegesPris=((ev.plan.siegesPris)||[]).filter(function(k){return b.siegeIds.indexOf(k)<0;});}
     state.msg={type:"ok",text:t("cancelOk")};render();
   };
   if(FIREBASE_READY&&db){
@@ -1053,9 +1488,12 @@ function cancelTicket(id){
       if(ev&&!ev.exemple){
         var cats=ev.categories.map(function(c){
           var copy=Object.assign({},c);
-          if(loc(c.nom)===b.categorie)copy.placesRestantes=Math.min(Number(c.placesTotal||0),Number(c.placesRestantes||0)+b.quantite);
+          if(c.id===b.categorieId||loc(c.nom)===b.categorie)copy.placesRestantes=Math.min(Number(c.placesTotal||0),Number(c.placesRestantes||0)+b.quantite);
           return copy;});
-        db.collection("evenements").doc(ev.id).update({categories:cats}).catch(function(){});
+        var upd={categories:cats};
+        if(ev.plan&&(b.siegeIds||[]).length)
+          upd.plan=Object.assign({},ev.plan,{siegesPris:((ev.plan.siegesPris)||[]).filter(function(k){return b.siegeIds.indexOf(k)<0;})});
+        db.collection("evenements").doc(ev.id).update(upd).catch(function(){});
       }
       applyLocal();
     }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
@@ -1079,6 +1517,7 @@ function render(){
   else if(state.page==="privacy")html=legalHtml("privacy");
   else html=homeHtml();
   app.innerHTML=html;
+  if(document.getElementById("planPreview"))refreshPlanPreview();
   /* QR codes générés localement dans le navigateur : aucune donnée
      n'est envoyée à un service externe. */
   [].slice.call(app.querySelectorAll(".qr")).forEach(function(el){
@@ -1121,7 +1560,14 @@ function loadEventsFirestore(){
     });
     var real=Object.keys(byId).map(function(id){return byId[id];});
     if(publishedReal>0)state.events=real;
-    else if(real.length)state.events=exampleEvents().concat(real);
+    else if(real.length)state.events=withExamplePlans(exampleEvents())
+      .filter(function(ev){return !byId[ev.id];}).concat(real);
+  }).catch(function(){});
+}
+function loadPlansFirestore(){
+  if(!db||!state.user)return Promise.resolve();
+  return db.collection("plansBibliotheque").get().then(function(snap){
+    state.plansBiblio=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
   }).catch(function(){});
 }
 function mergeBillets(snap){
@@ -1134,6 +1580,7 @@ function mergeBillets(snap){
 function loadDataFirestore(uid){
   if(!db)return;
   loadEventsFirestore().then(function(){render();});
+  loadPlansFirestore().then(function(){render();});
   /* Billets lisibles : les miens, ceux de mes événements si je suis
      une association organisatrice, tous si admin / contrôle. */
   var queries=[db.collection("billets").where("userId","==",uid).get()];
