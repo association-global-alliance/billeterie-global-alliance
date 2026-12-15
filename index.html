@@ -211,6 +211,37 @@ input[type=color]{padding:4px;height:44px}
      réservées à l'admin (users/{uid}.admin == true).
    L'adresse e-mail sert uniquement à la connexion (Firebase Auth) :
    elle n'est jamais stockée dans Firestore ni affichée publiquement.
+     contacts   { emailNotification, updatedAt }  (doc id = uid)
+                  E-mail de notification OPT-IN ajouté volontairement au
+                  profil (ou à l'inscription) pour recevoir confirmation,
+                  annulation et rappel de billet. Jamais affiché
+                  publiquement, jamais dans « users ».
+     config/emailjs { serviceId, templateId, publicKey, updatedBy, updatedAt }
+                  Configuration EmailJS saisie par l'admin (onglet E-mails).
+                  Vide/incomplète = aucun e-mail envoyé ni simulé.
+   RÈGLES FIRESTORE À PUBLIER pour les e-mails (à ajouter aux règles
+   existantes, sans toucher au reste) :
+     match /contacts/{uid} {
+       allow get: if request.auth != null && request.auth.uid == uid;
+       allow create, update: if request.auth != null
+         && request.auth.uid == uid
+         && request.resource.data.keys().hasOnly(['emailNotification','updatedAt'])
+         && request.resource.data.emailNotification is string
+         && request.resource.data.emailNotification.size() <= 254;
+       allow delete: if request.auth != null && request.auth.uid == uid;
+       allow list: if false;
+     }
+     match /config/emailjs {
+       // Lecture par tout compte connecté : le navigateur du participant
+       // en a besoin pour envoyer sa propre confirmation via EmailJS
+       // (la clé publique EmailJS n'est pas un secret).
+       allow get: if request.auth != null;
+       allow create, update, delete: if request.auth != null
+         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.admin == true;
+       allow list: if false;
+     }
+   (Adapter le chemin users/admin si la fonction isAdmin() des règles
+   existantes porte un autre nom : réutiliser celle déjà publiée.)
    Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
    supérieur à 0 ET un lien de paiement Stripe renseigné par
    l'administration, le bouton « Payer » redirige vers ce lien.
@@ -374,6 +405,10 @@ Object.assign(T.fr,{planT:"Plan de salle",stage:"Scène",planHint:"Cliquez sur u
 Object.assign(T.en,{planT:"Venue plan",stage:"Stage",planHint:"Click a zone to book in the matching category. For zones with numbered seats, then choose your seats: greyed seats are already taken.",planModelNote:"Indicative model plan drawn by the organiser: this is not the venue's official plan.",numberedSeats:"numbered seats",freeSeating:"free seating",chooseSeats:"Choose your seats",row:"Row",seat:"Seat",seatFree:"Available",seatTaken:"Taken",seatPicked:"Your choice",selectedSeats:"Chosen seats",noSeatChosen:"No seat chosen yet: click a numbered-seat zone on the plan.",mustChooseSeats:"This category has numbered seats: choose your seats on the venue plan first.",seatTakenErr:"One of the chosen seats has just been booked: please choose another.",maxSeats:"Maximum 10 seats per booking.",yourSeat:"Your seat",planEditor:"Venue plan (optional)",planEnable:"Enable a venue plan for this event",planName:"Plan / venue name",planTemplate:"Start from a template or a library plan",applyTemplate:"Apply",templateWarn:"Applying a template replaces the categories and zones below (prices and seats can still be edited afterwards). These are model plans, not official plans.",zones:"Plan zones",zoneName:"Zone name",zoneShape:"Shape",shapeRect:"Rectangle",shapeArc:"Arc",zoneColor:"Colour",zoneCat:"Ticket category",zonePos:"Position",posAvant:"Front (near the stage)",posGauche:"Left",posCentre:"Centre",posDroite:"Right",posArriere:"Back",zoneNumbered:"Numbered seats in this zone",rowsCount:"Number of rows",seatsPerRow:"Seats per row",addZone:"Add a zone",removeZone:"Remove zone",planPreview:"Plan preview",planCapacityHint:"Remember to align each category's total/remaining seats with the number of seats in its numbered zones.",saveToLibrary:"Save this plan to the library (admin)",savedToLibrary:"Plan saved to the library: it can be reused for other events.",libraryT:"Venue plan library",libraryLead:"Reusable model templates and named venue plans saved by the administration. No official plan is copied: every plan is drawn here, zone by zone. To add an event's venue, create its plan in the event form, then save it to the library.",builtinTemplates:"Model templates",savedPlans:"Saved plans",noSavedPlans:"No saved plan yet. Create a venue plan in an event form, then “Save this plan to the library”.",deletePlan:"Delete",planDeleted:"Plan deleted from the library.",tabPlans:"Venue plans",useInEvent:"Apply from an event form (template or library).",assocPlanNote:"With an interactive venue plan: zones, linked categories and numbered seats participants choose themselves."});
 Object.assign(T.es,{planT:"Plano de la sala",stage:"Escenario",planHint:"Haga clic en una zona para reservar en la categoría correspondiente. En las zonas con asientos numerados, elija después sus asientos: los asientos en gris ya están ocupados.",planModelNote:"Plano tipo orientativo, dibujado por el organizador: no es el plano oficial de la sala.",numberedSeats:"asientos numerados",freeSeating:"ubicación libre",chooseSeats:"Elija sus asientos",row:"Fila",seat:"Asiento",seatFree:"Libre",seatTaken:"Ocupado",seatPicked:"Su elección",selectedSeats:"Asientos elegidos",noSeatChosen:"Aún no ha elegido ningún asiento: haga clic en una zona con asientos numerados del plano.",mustChooseSeats:"Esta categoría tiene asientos numerados: elija primero sus asientos en el plano de la sala.",seatTakenErr:"Uno de los asientos elegidos acaba de reservarse: elija otro.",maxSeats:"Máximo 10 asientos por reserva.",yourSeat:"Su plaza",planEditor:"Plano de la sala (opcional)",planEnable:"Activar un plano de sala para este evento",planName:"Nombre del plano / de la sala",planTemplate:"Partir de un modelo o de un plano de la biblioteca",applyTemplate:"Aplicar",templateWarn:"Aplicar un modelo sustituye las categorías y las zonas siguientes (los precios y plazas podrán modificarse después). Son planos tipo, no planos oficiales.",zones:"Zonas del plano",zoneName:"Nombre de la zona",zoneShape:"Forma",shapeRect:"Rectángulo",shapeArc:"Arco",zoneColor:"Color",zoneCat:"Categoría de entrada",zonePos:"Ubicación",posAvant:"Delante (cerca del escenario)",posGauche:"A la izquierda",posCentre:"En el centro",posDroite:"A la derecha",posArriere:"Al fondo",zoneNumbered:"Asientos numerados en esta zona",rowsCount:"Número de filas",seatsPerRow:"Asientos por fila",addZone:"Añadir una zona",removeZone:"Quitar la zona",planPreview:"Vista previa del plano",planCapacityHint:"Recuerde ajustar las plazas totales/restantes de cada categoría al número de asientos de sus zonas numeradas.",saveToLibrary:"Guardar este plano en la biblioteca (admin)",savedToLibrary:"Plano guardado en la biblioteca: podrá reutilizarse en otros eventos.",libraryT:"Biblioteca de planos de sala",libraryLead:"Modelos tipo reutilizables y planos de salas con nombre guardados por la administración. No se copia ningún plano oficial: cada plano se dibuja aquí, zona a zona. Para añadir la sala de un evento, cree su plano en el formulario del evento y guárdelo en la biblioteca.",builtinTemplates:"Modelos tipo",savedPlans:"Planos guardados",noSavedPlans:"Aún no hay planos guardados. Cree el plano de una sala en el formulario de un evento y luego «Guardar este plano en la biblioteca».",deletePlan:"Eliminar",planDeleted:"Plano eliminado de la biblioteca.",tabPlans:"Planos de sala",useInEvent:"Se aplica desde el formulario de un evento (modelo o biblioteca).",assocPlanNote:"Con plano de sala interactivo: zonas, categorías asociadas y asientos numerados que los participantes eligen ellos mismos."});
 Object.assign(T.de,{planT:"Saalplan",stage:"Bühne",planHint:"Klicken Sie auf eine Zone, um in der entsprechenden Kategorie zu reservieren. Bei Zonen mit nummerierten Sitzen wählen Sie anschließend Ihre Sitze: Graue Sitze sind bereits vergeben.",planModelNote:"Orientierender Modellplan, vom Veranstalter gezeichnet: Dies ist nicht der offizielle Plan des Saals.",numberedSeats:"nummerierte Sitze",freeSeating:"freie Platzwahl",chooseSeats:"Wählen Sie Ihre Sitze",row:"Reihe",seat:"Sitz",seatFree:"Frei",seatTaken:"Vergeben",seatPicked:"Ihre Wahl",selectedSeats:"Gewählte Sitze",noSeatChosen:"Noch kein Sitz gewählt: Klicken Sie auf eine Zone mit nummerierten Sitzen im Plan.",mustChooseSeats:"Diese Kategorie hat nummerierte Sitze: Wählen Sie zuerst Ihre Sitze im Saalplan.",seatTakenErr:"Einer der gewählten Sitze wurde gerade reserviert: Bitte wählen Sie einen anderen.",maxSeats:"Maximal 10 Sitze pro Reservierung.",yourSeat:"Ihr Platz",planEditor:"Saalplan (optional)",planEnable:"Saalplan für diese Veranstaltung aktivieren",planName:"Name des Plans / Saals",planTemplate:"Von einer Vorlage oder einem Bibliotheksplan ausgehen",applyTemplate:"Anwenden",templateWarn:"Das Anwenden einer Vorlage ersetzt die Kategorien und Zonen unten (Preise und Plätze bleiben danach änderbar). Es sind Modellpläne, keine offiziellen Pläne.",zones:"Zonen des Plans",zoneName:"Zonenname",zoneShape:"Form",shapeRect:"Rechteck",shapeArc:"Bogen",zoneColor:"Farbe",zoneCat:"Ticketkategorie",zonePos:"Position",posAvant:"Vorne (nahe der Bühne)",posGauche:"Links",posCentre:"Mitte",posDroite:"Rechts",posArriere:"Hinten",zoneNumbered:"Nummerierte Sitze in dieser Zone",rowsCount:"Anzahl Reihen",seatsPerRow:"Sitze pro Reihe",addZone:"Zone hinzufügen",removeZone:"Zone entfernen",planPreview:"Planvorschau",planCapacityHint:"Gleichen Sie Gesamt-/Restplätze jeder Kategorie mit der Sitzzahl ihrer nummerierten Zonen ab.",saveToLibrary:"Diesen Plan in der Bibliothek speichern (Admin)",savedToLibrary:"Plan in der Bibliothek gespeichert: Er kann für andere Veranstaltungen wiederverwendet werden.",libraryT:"Saalplan-Bibliothek",libraryLead:"Wiederverwendbare Modellvorlagen und von der Verwaltung gespeicherte Pläne benannter Säle. Kein offizieller Plan wird kopiert: Jeder Plan wird hier Zone für Zone gezeichnet. Um den Saal einer Veranstaltung hinzuzufügen, erstellen Sie seinen Plan im Veranstaltungsformular und speichern Sie ihn in der Bibliothek.",builtinTemplates:"Modellvorlagen",savedPlans:"Gespeicherte Pläne",noSavedPlans:"Noch kein gespeicherter Plan. Erstellen Sie den Plan eines Saals im Veranstaltungsformular und dann „Diesen Plan in der Bibliothek speichern“.",deletePlan:"Löschen",planDeleted:"Plan aus der Bibliothek gelöscht.",tabPlans:"Saalpläne",useInEvent:"Aus einem Veranstaltungsformular anzuwenden (Vorlage oder Bibliothek).",assocPlanNote:"Mit interaktivem Saalplan: Zonen, verknüpfte Kategorien und nummerierte Sitze, die Teilnehmer selbst wählen."});
+Object.assign(T.fr,{tabEmails:"E-mails",emailConfigT:"Configuration des e-mails (EmailJS)",emailLead:"Les e-mails partent via EmailJS, un service d'envoi qui fonctionne depuis le navigateur, sans serveur. Tant que les trois champs ci-dessous sont vides, aucun e-mail n'est envoyé ni simulé : le billet reste disponible dans « Mes billets ». Une fois la configuration remplie, un e-mail est envoyé au participant à la confirmation de sa réservation, à l'annulation de son billet, et lorsqu'il demande un rappel depuis « Mes billets » — uniquement s'il a ajouté un e-mail de notification à son profil.",emailServiceId:"Service ID EmailJS",emailTemplateId:"Template ID EmailJS",emailPublicKey:"Clé publique EmailJS",emailTemplateNote:"Dans le modèle EmailJS, mettez {{to_email}} comme destinataire, {{sujet}} comme objet et {{message}} comme corps. Le lien vers « Mes billets » est déjà dans le message ; les variables {{nom}}, {{evenement}} et {{numero}} sont aussi disponibles.",emailSaveConfig:"Enregistrer la configuration",emailTestBtn:"Envoyer un e-mail de test à Global Alliance",emailConfigSaved:"Configuration des e-mails enregistrée.",emailFillFirst:"Remplissez d'abord les trois champs EmailJS, puis enregistrez la configuration.",emailTestSent:"E-mail de test envoyé. Vérifiez la boîte association.globalalliance@gmail.com.",emailTestFail:"L'e-mail de test n'a pas pu être envoyé : vérifiez les trois valeurs EmailJS.",emailTextsT:"Textes des e-mails envoyés",notifEmail:"E-mail de notification (facultatif)",notifEmailHint:"Facultatif : cette adresse sert uniquement à vous envoyer la confirmation, l'annulation et le rappel de vos billets. Elle n'est jamais affichée publiquement. Laissez le champ vide pour ne recevoir aucun e-mail.",notifEmailSave:"Enregistrer mon e-mail de notification",notifEmailSaved:"E-mail de notification enregistré : vos confirmations de réservation partiront vers cette adresse.",notifEmailRemoved:"E-mail de notification retiré : vous ne recevrez plus d'e-mail de confirmation.",reminderBtn:"Recevoir un rappel par e-mail",emailSentNote:"Un e-mail vient d'être envoyé à votre adresse de notification.",emailNoAddress:"Ajoutez un e-mail de notification dans « Mon compte » pour recevoir vos confirmations par e-mail.",emailNotConfigured:"Les e-mails de confirmation ne sont pas encore activés par l'administration : votre billet reste disponible dans « Mes billets ».",emailSendFail:"L'e-mail n'a pas pu être envoyé, mais votre billet reste valable dans « Mes billets »."});
+Object.assign(T.en,{tabEmails:"Emails",emailConfigT:"Email configuration (EmailJS)",emailLead:"Emails are sent via EmailJS, a sending service that works from the browser, with no server. While the three fields below are empty, no email is sent or simulated: the ticket stays available under “My tickets”. Once the configuration is filled in, an email is sent to the participant when their booking is confirmed, when their ticket is cancelled, and when they request a reminder from “My tickets” — only if they added a notification email to their profile.",emailServiceId:"EmailJS Service ID",emailTemplateId:"EmailJS Template ID",emailPublicKey:"EmailJS public key",emailTemplateNote:"In the EmailJS template, put {{to_email}} as the recipient, {{sujet}} as the subject and {{message}} as the body. The link to “My tickets” is already in the message; the {{nom}}, {{evenement}} and {{numero}} variables are also available.",emailSaveConfig:"Save configuration",emailTestBtn:"Send a test email to Global Alliance",emailConfigSaved:"Email configuration saved.",emailFillFirst:"First fill in the three EmailJS fields, then save the configuration.",emailTestSent:"Test email sent. Check the association.globalalliance@gmail.com inbox.",emailTestFail:"The test email could not be sent: check the three EmailJS values.",emailTextsT:"Texts of the emails sent",notifEmail:"Notification email (optional)",notifEmailHint:"Optional: this address is used only to send you the confirmation, cancellation and reminder for your tickets. It is never displayed publicly. Leave the field empty to receive no email.",notifEmailSave:"Save my notification email",notifEmailSaved:"Notification email saved: your booking confirmations will be sent to this address.",notifEmailRemoved:"Notification email removed: you will no longer receive confirmation emails.",reminderBtn:"Receive a reminder by email",emailSentNote:"An email has just been sent to your notification address.",emailNoAddress:"Add a notification email under “My account” to receive your confirmations by email.",emailNotConfigured:"Confirmation emails are not yet enabled by the administration: your ticket stays available under “My tickets”.",emailSendFail:"The email could not be sent, but your ticket remains valid under “My tickets”."});
+Object.assign(T.es,{tabEmails:"Correos electrónicos",emailConfigT:"Configuración de correos (EmailJS)",emailLead:"Los correos se envían mediante EmailJS, un servicio de envío que funciona desde el navegador, sin servidor. Mientras los tres campos siguientes estén vacíos, no se envía ni se simula ningún correo: la entrada sigue disponible en «Mis entradas». Una vez completada la configuración, se envía un correo al participante al confirmarse su reserva, al cancelarse su entrada y cuando solicita un recordatorio desde «Mis entradas», solo si añadió un correo de notificación a su perfil.",emailServiceId:"Service ID de EmailJS",emailTemplateId:"Template ID de EmailJS",emailPublicKey:"Clave pública de EmailJS",emailTemplateNote:"En la plantilla de EmailJS, ponga {{to_email}} como destinatario, {{sujet}} como asunto y {{message}} como cuerpo. El enlace a «Mis entradas» ya está en el mensaje; las variables {{nom}}, {{evenement}} y {{numero}} también están disponibles.",emailSaveConfig:"Guardar la configuración",emailTestBtn:"Enviar un correo de prueba a Global Alliance",emailConfigSaved:"Configuración de correos guardada.",emailFillFirst:"Rellene primero los tres campos de EmailJS y guarde la configuración.",emailTestSent:"Correo de prueba enviado. Compruebe la bandeja association.globalalliance@gmail.com.",emailTestFail:"No se pudo enviar el correo de prueba: compruebe los tres valores de EmailJS.",emailTextsT:"Textos de los correos enviados",notifEmail:"Correo de notificación (opcional)",notifEmailHint:"Opcional: esta dirección se utiliza únicamente para enviarle la confirmación, la cancelación y el recordatorio de sus entradas. Nunca se muestra públicamente. Deje el campo vacío para no recibir ningún correo.",notifEmailSave:"Guardar mi correo de notificación",notifEmailSaved:"Correo de notificación guardado: sus confirmaciones de reserva se enviarán a esta dirección.",notifEmailRemoved:"Correo de notificación eliminado: ya no recibirá correos de confirmación.",reminderBtn:"Recibir un recordatorio por correo",emailSentNote:"Se acaba de enviar un correo a su dirección de notificación.",emailNoAddress:"Añada un correo de notificación en «Mi cuenta» para recibir sus confirmaciones por correo.",emailNotConfigured:"La administración aún no ha activado los correos de confirmación: su entrada sigue disponible en «Mis entradas».",emailSendFail:"No se pudo enviar el correo, pero su entrada sigue siendo válida en «Mis entradas»."});
+Object.assign(T.de,{tabEmails:"E-Mails",emailConfigT:"E-Mail-Konfiguration (EmailJS)",emailLead:"E-Mails werden über EmailJS versendet, einen Versanddienst, der aus dem Browser funktioniert, ohne Server. Solange die drei Felder unten leer sind, wird keine E-Mail gesendet oder simuliert: Das Ticket bleibt unter „Meine Tickets“ verfügbar. Ist die Konfiguration ausgefüllt, erhält der Teilnehmer eine E-Mail bei der Bestätigung seiner Reservierung, bei der Stornierung seines Tickets und wenn er unter „Meine Tickets“ eine Erinnerung anfordert — nur, wenn er eine Benachrichtigungs-E-Mail in seinem Profil hinterlegt hat.",emailServiceId:"EmailJS Service ID",emailTemplateId:"EmailJS Template ID",emailPublicKey:"Öffentlicher EmailJS-Schlüssel",emailTemplateNote:"Setzen Sie in der EmailJS-Vorlage {{to_email}} als Empfänger, {{sujet}} als Betreff und {{message}} als Text. Der Link zu „Meine Tickets“ steht bereits in der Nachricht; die Variablen {{nom}}, {{evenement}} und {{numero}} stehen ebenfalls zur Verfügung.",emailSaveConfig:"Konfiguration speichern",emailTestBtn:"Test-E-Mail an Global Alliance senden",emailConfigSaved:"E-Mail-Konfiguration gespeichert.",emailFillFirst:"Füllen Sie zuerst die drei EmailJS-Felder aus und speichern Sie die Konfiguration.",emailTestSent:"Test-E-Mail gesendet. Prüfen Sie das Postfach association.globalalliance@gmail.com.",emailTestFail:"Die Test-E-Mail konnte nicht gesendet werden: Prüfen Sie die drei EmailJS-Werte.",emailTextsT:"Texte der versendeten E-Mails",notifEmail:"Benachrichtigungs-E-Mail (optional)",notifEmailHint:"Optional: Diese Adresse dient ausschließlich dazu, Ihnen Bestätigung, Stornierung und Erinnerung zu Ihren Tickets zu senden. Sie wird niemals öffentlich angezeigt. Lassen Sie das Feld leer, um keine E-Mail zu erhalten.",notifEmailSave:"Meine Benachrichtigungs-E-Mail speichern",notifEmailSaved:"Benachrichtigungs-E-Mail gespeichert: Ihre Reservierungsbestätigungen gehen an diese Adresse.",notifEmailRemoved:"Benachrichtigungs-E-Mail entfernt: Sie erhalten keine Bestätigungs-E-Mails mehr.",reminderBtn:"Erinnerung per E-Mail erhalten",emailSentNote:"Eine E-Mail wurde gerade an Ihre Benachrichtigungsadresse gesendet.",emailNoAddress:"Hinterlegen Sie unter „Mein Konto“ eine Benachrichtigungs-E-Mail, um Ihre Bestätigungen per E-Mail zu erhalten.",emailNotConfigured:"Bestätigungs-E-Mails sind von der Verwaltung noch nicht aktiviert: Ihr Ticket bleibt unter „Meine Tickets“ verfügbar.",emailSendFail:"Die E-Mail konnte nicht gesendet werden, aber Ihr Ticket bleibt unter „Meine Tickets“ gültig."});
 var lang="fr";
 function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
 function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
@@ -502,7 +537,7 @@ function withExamplePlans(list){
 }
 
 /* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
-var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[]};
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[],emailConfig:null,emailConfigLoaded:false,notifEmail:""};
 var db=null,auth=null;
 function serviceReady(){return FIREBASE_READY||state.sim;}
 function isAdmin(u){return !!(u&&u.admin);}
@@ -551,7 +586,7 @@ function bannerHtml(){
   if(state.sim)return '<div class="banner info"><p><strong>Simulation.</strong> '+esc(t("simOn"))+'</p><button type="button" class="btn ghost small" onclick="toggleSim(false)">'+esc(t("disableSim"))+'</button></div>';
   return '<div class="banner warn"><p>'+esc(t("unavailable"))+'</p><button type="button" class="btn gold small" onclick="toggleSim(true)">'+esc(t("enableSim"))+'</button></div>';
 }
-function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];}render();}
+function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];state.emailConfig=null;state.emailConfigLoaded=false;state.notifEmail="";}render();}
 function msgHtml(){return state.msg?'<p class="msg '+state.msg.type+'" role="status">'+esc(state.msg.text)+'</p>':"";}
 
 /* ---------- Pages ---------- */
@@ -701,7 +736,7 @@ function ticketHtml(b){
   +(b.siegeLabel?'<p>'+esc(t("yourSeat"))+' : <strong>'+esc(b.siegeLabel)+'</strong></p>':"")
   +'<p>'+esc(t("ticketNo"))+' : <strong>'+esc(b.numero)+'</strong></p>'
   +'<p>'+esc(t("status"))+' : <span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></p>'
-  +(b.statut==="Réservé"?'<button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button>':"")
+  +(b.statut==="Réservé"?'<span style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost small" onclick="sendReminder(\''+b.id+'\')">'+esc(t("reminderBtn"))+'</button><button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button></span>':"")
   +'</div><div class="qrbox"><div class="qr" data-text="'+esc(qrText)+'"></div><div class="num">'+esc(b.numero)+'</div></div></article>';
 }
 function ticketsHtml(){
@@ -739,7 +774,11 @@ function accountHtml(){
     +'<div style="display:flex;flex-wrap:wrap;gap:10px">'
     +(isAssoc(u)?'<button type="button" class="btn gold" onclick="go(\'organizer\')">'+esc(t("navOrganizer"))+'</button>':"")
     +'<button type="button" class="btn" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button>'
-    +'<button type="button" class="btn ghost" onclick="logout()">'+esc(t("logout"))+'</button></div></div>';
+    +'<button type="button" class="btn ghost" onclick="logout()">'+esc(t("logout"))+'</button></div></div>'
+    +'<div class="panel"><form onsubmit="return saveNotifEmail(event)">'
+    +'<label>'+esc(t("notifEmail"))+'<input name="emailNotification" type="email" autocomplete="email" value="'+esc(state.notifEmail||"")+'" placeholder="vous@exemple.fr"></label>'
+    +'<p class="hint">'+esc(t("notifEmailHint"))+'</p>'
+    +'<button type="submit" class="btn gold">'+esc(t("notifEmailSave"))+'</button></form></div>';
   }else{
     var rt=state.regType==="association"?"association":"participant";
     body='<div class="two"><div class="panel"><h2>'+esc(t("register"))+'</h2>'
@@ -762,6 +801,8 @@ function accountHtml(){
     +'<label>'+esc(t("presentation"))+'<textarea name="presentation" '+(rt==="association"?"required":"")+'></textarea></label></div>'
     +'<label>'+esc(t("email"))+'<input name="email" type="email" autocomplete="email" required></label>'
     +'<label>'+esc(t("password"))+'<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>'
+    +'<label>'+esc(t("notifEmail"))+'<input name="emailNotification" type="email" autocomplete="email" placeholder="vous@exemple.fr"></label>'
+    +'<p class="hint">'+esc(t("notifEmailHint"))+'</p>'
     +'<p class="hint">'+esc(t("privacyMention"))+'</p>'
     +'<button type="submit" class="btn gold" '+(serviceReady()?"":"disabled")+'>'+esc(t("register"))+'</button></form></div>'
     +'<div class="panel"><h2>'+esc(t("login"))+'</h2>'
@@ -829,7 +870,7 @@ function adminHtml(){
     +(state.sim?'<button type="button" class="btn gold" onclick="demoAdmin()">'+esc(t("demoAdmin"))+'</button>':"")+'</div>';
   }
   var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
-  if(isAdmin(u))tabs.push(["plans",t("tabPlans")],["members",t("tabMembers")]);
+  if(isAdmin(u))tabs.push(["plans",t("tabPlans")],["members",t("tabMembers")],["emails",t("tabEmails")]);
   var tabBar='<div class="tabs">'+tabs.map(function(x){
     return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var body="";
@@ -838,8 +879,181 @@ function adminHtml(){
   else if(state.adminTab==="control")body=can(u,"controle")?adminControlHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="plans"&&isAdmin(u))body=adminPlansHtml();
   else if(state.adminTab==="members"&&isAdmin(u))body=adminMembersHtml();
+  else if(state.adminTab==="emails"&&isAdmin(u))body=adminEmailsHtml();
   else body=adminEventsHtml();
   return head+tabBar+body+'<p class="hint">'+esc(t("limitNote"))+'</p>';
+}
+
+
+/* ---------- E-mails de confirmation (EmailJS, rien de simulé) ---------- */
+var BILLETTERIE_URL="https://associationglobalalliance.github.io/billeterie-global-alliance/";
+function fmtDateFr(iso){try{return new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit"}).format(new Date(iso));}catch(e){return iso||"";}}
+function ticketCtx(b){
+  var ev=findEvent(b.evenementId);
+  return {nom:b.titulaireNom||displayName(state.user),evenement:b.evenementTitre||"",
+    date:fmtDateFr(b.evenementDate||(ev&&ev.date)||""),
+    lieu:b.evenementLieu||(ev?loc(ev.lieu):""),
+    categorie:b.categorie||"",quantite:b.quantite||1,
+    zone:b.zoneNom||"",siege:b.siegeLabel||"",numero:b.numero||"",
+    exemple:!!b.exemple,lien:BILLETTERIE_URL};
+}
+function emailTexts(type,ctx){
+  ctx=ctx||{};
+  var pied="\n\nRetrouvez votre billet et son QR code dans « Mes billets » sur la billetterie Global Alliance : "+(ctx.lien||BILLETTERIE_URL)
+    +"\nPrésentez le QR code (ou le numéro de billet) à l'entrée de l'événement."
+    +"\n\n— Global Alliance, Super Confédération Internationale Faîtière";
+  var details="Événement : "+ctx.evenement
+    +(ctx.exemple?" (événement d'exemple)":"")
+    +"\nDate : "+ctx.date
+    +"\nLieu : "+ctx.lieu
+    +"\nCatégorie : "+ctx.categorie+" · Quantité : "+ctx.quantite
+    +(ctx.zone?"\nZone : "+ctx.zone:"")
+    +(ctx.siege?"\nSiège(s) : "+ctx.siege:"")
+    +"\nNuméro de billet : "+ctx.numero;
+  if(type==="confirmation")return {sujet:"Confirmation de réservation — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour "+ctx.nom+",\n\nVotre réservation est confirmée. Voici le récapitulatif de votre billet :\n\n"+details+pied};
+  if(type==="annulation")return {sujet:"Annulation de votre billet — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour "+ctx.nom+",\n\nVotre billet a bien été annulé et ses places ont été libérées. Récapitulatif du billet annulé :\n\n"+details
+    +"\n\nCe billet ne donne plus accès à l'événement. Vous pouvez réserver à nouveau depuis la billetterie si des places sont encore disponibles."+pied};
+  if(type==="rappel")return {sujet:"Rappel — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour "+ctx.nom+",\n\nPetit rappel pour votre événement à venir. Voici votre billet :\n\n"+details+pied};
+  if(type==="test")return {sujet:"E-mail de test — Billetterie Global Alliance",
+    corps:"Bonjour,\n\nCeci est l'e-mail de test de la configuration EmailJS de la billetterie Global Alliance. Si vous le recevez, l'envoi des confirmations de réservation fonctionne."+pied};
+  return {sujet:"Billetterie Global Alliance",corps:"Bonjour,\n\nVous avez une nouvelle information sur la billetterie Global Alliance."+pied};
+}
+function emailConfigComplete(cfg){return !!(cfg&&cfg.serviceId&&cfg.templateId&&cfg.publicKey);}
+function loadEmailConfig(force){
+  if(state.emailConfigLoaded&&!force)return Promise.resolve(state.emailConfig);
+  if(!db||!state.user)return Promise.resolve(state.emailConfig);
+  return db.collection("config").doc("emailjs").get().then(function(doc){
+    state.emailConfig=doc.exists?doc.data():null;
+    state.emailConfigLoaded=true;
+    return state.emailConfig;
+  }).catch(function(){state.emailConfigLoaded=true;return state.emailConfig;});
+}
+function loadEmailJsSdk(){
+  if(window.emailjs)return Promise.resolve(window.emailjs);
+  return new Promise(function(resolve,reject){
+    var sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";
+    sc.onload=function(){window.emailjs?resolve(window.emailjs):reject(new Error("emailjs"));};
+    sc.onerror=function(){reject(new Error("emailjs"));};
+    document.head.appendChild(sc);
+  });
+}
+/* Envoi réel uniquement : configuration admin remplie + adresse de
+   notification opt-in connue. Sinon, aucun e-mail n'est envoyé ni simulé ;
+   le résultat explique pourquoi ("not-configured" / "no-address" / "fail"). */
+function maybeSendEmail(type,toEmail,ctx){
+  if(!toEmail)return Promise.resolve("no-address");
+  return loadEmailConfig(false).then(function(cfg){
+    if(!emailConfigComplete(cfg))return "not-configured";
+    var txt=emailTexts(type,ctx);
+    return loadEmailJsSdk().then(function(emailjs){
+      return emailjs.send(cfg.serviceId,cfg.templateId,{
+        to_email:toEmail,sujet:txt.sujet,message:txt.corps,
+        lien:(ctx&&ctx.lien)||BILLETTERIE_URL,nom:(ctx&&ctx.nom)||"",
+        evenement:(ctx&&ctx.evenement)||"",numero:(ctx&&ctx.numero)||""
+      },{publicKey:cfg.publicKey});
+    }).then(function(){return "sent";});
+  }).catch(function(){return "fail";});
+}
+function loadNotifEmail(){
+  if(state.notifEmailLoaded)return Promise.resolve(state.notifEmail);
+  if(!db||!state.user)return Promise.resolve(state.notifEmail);
+  return db.collection("contacts").doc(state.user.id).get().then(function(doc){
+    state.notifEmail=doc.exists?(doc.data().emailNotification||""):"";
+    state.notifEmailLoaded=true;
+    return state.notifEmail;
+  }).catch(function(){state.notifEmailLoaded=true;return state.notifEmail;});
+}
+function notifyTicketEmail(type,billet){
+  return loadNotifEmail().then(function(email){
+    return maybeSendEmail(type,email,ticketCtx(billet));
+  });
+}
+function emailFeedback(baseText,result){
+  var extra=result==="sent"?t("emailSentNote")
+    :(result==="no-address"?t("emailNoAddress")
+    :(result==="not-configured"?t("emailNotConfigured"):t("emailSendFail")));
+  state.msg={type:result==="sent"?"ok":"warn",text:baseText+" "+extra};
+  render();
+}
+function sendReminder(id){
+  var b=state.billets.filter(function(x){return x.id===id;})[0];
+  if(!b||b.statut!=="Réservé")return;
+  notifyTicketEmail("rappel",b).then(function(result){
+    emailFeedback(t("myTickets")+" — "+b.evenementTitre+".",result);
+  });
+}
+function saveNotifEmail(e){
+  e.preventDefault();
+  var email=e.target.emailNotification.value.trim();
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    state.msg={type:"bad",text:t("errAuth")};render();return false;}
+  var done=function(){
+    state.notifEmail=email;state.notifEmailLoaded=true;
+    state.msg={type:"ok",text:email?t("notifEmailSaved"):t("notifEmailRemoved")};render();};
+  if(FIREBASE_READY&&db&&state.user){
+    var ref=db.collection("contacts").doc(state.user.id);
+    var p=email?ref.set({emailNotification:email,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+               :ref.delete();
+    p.then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return false;
+  }
+  done();return false;
+}
+function adminEmailsHtml(){
+  var cfg=state.emailConfig||{};
+  var exemple={nom:"[Nom du participant]",evenement:"[Événement]",date:"[Date]",lieu:"[Lieu]",
+    categorie:"[Catégorie]",quantite:1,zone:"[Zone]",siege:"[Siège]",numero:"GA-XXXXXX",lien:BILLETTERIE_URL};
+  var previews=["confirmation","annulation","rappel"].map(function(type){
+    var txt=emailTexts(type,exemple);
+    return '<div class="panel"><h3>'+esc(txt.sujet)+'</h3><p style="white-space:pre-wrap;color:var(--muted)">'+esc(txt.corps)+'</p></div>';
+  }).join("");
+  return '<div class="panel"><h2>'+esc(t("emailConfigT"))+'</h2><p>'+esc(t("emailLead"))+'</p>'
+  +'<form id="emailConfigForm" onsubmit="return saveEmailConfig(event)">'
+  +'<label>'+esc(t("emailServiceId"))+'<input name="serviceId" value="'+esc(cfg.serviceId||"")+'" placeholder="service_…" autocomplete="off"></label>'
+  +'<label>'+esc(t("emailTemplateId"))+'<input name="templateId" value="'+esc(cfg.templateId||"")+'" placeholder="template_…" autocomplete="off"></label>'
+  +'<label>'+esc(t("emailPublicKey"))+'<input name="publicKey" value="'+esc(cfg.publicKey||"")+'" placeholder="Clé publique du compte EmailJS" autocomplete="off"></label>'
+  +'<p class="hint">'+esc(t("emailTemplateNote"))+'</p>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:10px">'
+  +'<button type="submit" class="btn gold">'+esc(t("emailSaveConfig"))+'</button>'
+  +'<button type="button" class="btn ghost" onclick="sendTestEmail(this)">'+esc(t("emailTestBtn"))+'</button>'
+  +'</div></form></div>'
+  +'<h2>'+esc(t("emailTextsT"))+'</h2>'+previews;
+}
+function readEmailConfigForm(){
+  var f=document.getElementById("emailConfigForm");
+  if(!f||!f.serviceId)return null;
+  return {serviceId:f.serviceId.value.trim(),templateId:f.templateId.value.trim(),publicKey:f.publicKey.value.trim()};
+}
+function saveEmailConfig(e){
+  e.preventDefault();
+  var cfg=readEmailConfigForm();if(!cfg)return false;
+  var done=function(){
+    state.emailConfig=cfg;state.emailConfigLoaded=true;
+    state.msg={type:"ok",text:t("emailConfigSaved")};render();};
+  if(FIREBASE_READY&&db&&isAdmin(state.user)){
+    db.collection("config").doc("emailjs").set(Object.assign({},cfg,{
+      updatedBy:state.user.id,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
+      .then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return false;
+  }
+  done();return false;
+}
+function sendTestEmail(btn){
+  var cfg=readEmailConfigForm();
+  if(!emailConfigComplete(cfg)){
+    state.msg={type:"warn",text:t("emailFillFirst")};render();return;}
+  state.emailConfig=cfg;state.emailConfigLoaded=true;
+  if(btn)btn.disabled=true;
+  maybeSendEmail("test",CONTACT_EMAIL,{nom:"Global Alliance",lien:BILLETTERIE_URL}).then(function(result){
+    state.msg=result==="sent"?{type:"ok",text:t("emailTestSent")}
+      :{type:"bad",text:t("emailTestFail")};
+    render();
+  });
 }
 
 function adminPlansHtml(){
@@ -1327,6 +1541,10 @@ LEGAL.cgu.fr[1].push("Plans de salle : lorsqu'un événement propose un plan, le
 LEGAL.cgu.en[1].push("Venue plans: when an event offers a plan, zones and numbered seats are drawn by the organiser for guidance; they are not the venues' official plans. The seat shown on your ticket is the one you chose; already-booked seats are greyed out and cannot be chosen.");
 LEGAL.cgu.es[1].push("Planos de sala: cuando un evento ofrece un plano, las zonas y los asientos numerados son dibujados por el organizador a título orientativo; no son los planos oficiales de las salas. La plaza indicada en su entrada es la que usted eligió; las plazas ya reservadas aparecen en gris y no pueden elegirse.");
 LEGAL.cgu.de[1].push("Saalpläne: Bietet eine Veranstaltung einen Plan, werden Zonen und nummerierte Sitze vom Veranstalter zur Orientierung gezeichnet; es sind nicht die offiziellen Pläne der Säle. Der auf Ihrem Ticket angegebene Sitz ist der von Ihnen gewählte; bereits reservierte Plätze sind grau und nicht wählbar.");
+LEGAL.privacy.fr[1].push("E-mails de confirmation : si vous ajoutez un e-mail de notification à votre profil, cette adresse est enregistrée uniquement pour vous envoyer la confirmation, l'annulation et le rappel de vos billets via EmailJS. Elle n'est jamais affichée publiquement et vous pouvez la retirer à tout moment depuis « Mon compte ».");
+LEGAL.privacy.en[1].push("Confirmation emails: if you add a notification email to your profile, that address is stored only to send you the confirmation, cancellation and reminder for your tickets via EmailJS. It is never displayed publicly and you can remove it at any time from “My account”.");
+LEGAL.privacy.es[1].push("Correos de confirmación: si añade un correo de notificación a su perfil, esa dirección se guarda únicamente para enviarle la confirmación, la cancelación y el recordatorio de sus entradas mediante EmailJS. Nunca se muestra públicamente y puede eliminarla en cualquier momento desde «Mi cuenta».");
+LEGAL.privacy.de[1].push("Bestätigungs-E-Mails: Hinterlegen Sie eine Benachrichtigungs-E-Mail in Ihrem Profil, wird diese Adresse nur gespeichert, um Ihnen Bestätigung, Stornierung und Erinnerung zu Ihren Tickets über EmailJS zu senden. Sie wird niemals öffentlich angezeigt und kann jederzeit unter „Mein Konto“ entfernt werden.");
 function legalHtml(kind){
   var data=(LEGAL[kind][lang]||LEGAL[kind].fr);
   return '<article class="panel legal"><h1 class="page">'+esc(data[0])+'</h1>'
@@ -1346,6 +1564,7 @@ function register(e){
   e.preventDefault();var f=e.target;
   var type=(f.typeCompte&&f.typeCompte.value)||state.regType||"participant";
   var email=f.email.value.trim(),pw=f.password.value;
+  var notifEmail=f.emailNotification?f.emailNotification.value.trim():"";
   var profile={typeCompte:type,prenom:"",nom:"",nomAssociation:"",rnaSiret:"",adresse:"",
     ville:"",domaine:"",contact:"",presentation:"",admin:false,
     permissions:{evenements:false,controle:false,confiance:false},poste:""};
@@ -1366,14 +1585,21 @@ function register(e){
     auth.createUserWithEmailAndPassword(email,pw).then(function(cred){
       var u=Object.assign({id:cred.user.uid},profile);
       return db.collection("users").doc(u.id).set(profile)
-        .then(function(){state.user=u;syncUser(u);state.msg={type:"ok",text:t("accountCreated")};
+        .then(function(){
+          if(notifEmail)return db.collection("contacts").doc(u.id)
+            .set({emailNotification:notifEmail,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
+            .catch(function(){return null;});
+        })
+        .then(function(){state.user=u;syncUser(u);
+          state.notifEmail=notifEmail;state.notifEmailLoaded=true;
+          state.msg={type:"ok",text:t("accountCreated")};
           go(type==="association"?"organizer":"home");});
     }).catch(function(){state.msg={type:"bad",text:t("errAuth")};render();});
     return false;
   }
   if(state.users.some(function(u){return u._email===email;})){state.msg={type:"bad",text:t("errAuth")};render();return false;}
   var u=Object.assign({id:"sim-"+Date.now().toString(36),_email:email,_pw:pw},profile);
-  state.users.push(u);state.user=u;state.msg={type:"ok",text:t("accountCreated")};
+  state.users.push(u);state.user=u;state.notifEmail=notifEmail;state.notifEmailLoaded=true;state.msg={type:"ok",text:t("accountCreated")};
   go(type==="association"?"organizer":"home");
   return false;
 }
@@ -1392,7 +1618,7 @@ function login(e){
 }
 function logout(){
   if(FIREBASE_READY&&auth)auth.signOut().catch(function(){});
-  state.user=null;go("home");
+  state.user=null;state.notifEmail="";state.notifEmailLoaded=false;state.emailConfig=null;state.emailConfigLoaded=false;go("home");
 }
 function reserve(e,eventId,catId){
   e.preventDefault();
@@ -1415,6 +1641,7 @@ function reserve(e,eventId,catId){
     userId:state.user.id,titulaireNom:displayName(state.user),
     organisateurId:ev.proprietaireId||"",evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
     categorie:loc(cat.nom),categorieId:cat.id,quantite:qte,numero:newNumero(),statut:"Réservé",
+    evenementDate:ev.date||"",evenementLieu:loc(ev.lieu),
     zoneNom:zoneNames.join(", "),siegeIds:seatKeys,
     siegeLabel:seats.map(function(s){return s.label;}).join(" · "),
     creeLe:new Date().toISOString()};
@@ -1423,6 +1650,8 @@ function reserve(e,eventId,catId){
     if(ev.plan&&seatKeys.length)ev.plan.siegesPris=((ev.plan.siegesPris)||[]).concat(seatKeys);
     state.billets.push(billet);state.selectedSeats=[];state.selectedZone=null;
     go("tickets");state.msg={type:"ok",text:t("reservedOk")};render();
+    notifyTicketEmail("confirmation",billet).then(function(result){
+      if(state.page==="tickets")emailFeedback(t("reservedOk"),result);});
   };
   if(FIREBASE_READY&&db&&!ev.exemple){
     var ref=db.collection("evenements").doc(ev.id);
@@ -1445,6 +1674,8 @@ function reserve(e,eventId,catId){
           evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
           exemple:billet.exemple,categorie:billet.categorie,categorieId:billet.categorieId,
           quantite:billet.quantite,numero:billet.numero,statut:billet.statut,
+      evenementDate:billet.evenementDate,evenementLieu:billet.evenementLieu,
+          evenementDate:billet.evenementDate,evenementLieu:billet.evenementLieu,
           zoneNom:billet.zoneNom,siegeIds:billet.siegeIds,siegeLabel:billet.siegeLabel,
           creeLe:billet.creeLe});
       });
@@ -1481,6 +1712,8 @@ function cancelTicket(id){
       if(ev.plan&&(b.siegeIds||[]).length)
         ev.plan.siegesPris=((ev.plan.siegesPris)||[]).filter(function(k){return b.siegeIds.indexOf(k)<0;});}
     state.msg={type:"ok",text:t("cancelOk")};render();
+    notifyTicketEmail("annulation",b).then(function(result){
+      if(state.page==="tickets")emailFeedback(t("cancelOk"),result);});
   };
   if(FIREBASE_READY&&db){
     db.collection("billets").doc(id).update({statut:"Annulé"}).then(function(){
@@ -1579,6 +1812,8 @@ function mergeBillets(snap){
 }
 function loadDataFirestore(uid){
   if(!db)return;
+  loadEmailConfig(false).then(function(){if(state.page==="admin")render();});
+  loadNotifEmail().then(function(){if(state.page==="account")render();});
   loadEventsFirestore().then(function(){render();});
   loadPlansFirestore().then(function(){render();});
   /* Billets lisibles : les miens, ceux de mes événements si je suis
