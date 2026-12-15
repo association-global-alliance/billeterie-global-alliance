@@ -894,7 +894,7 @@ function renderChrome(){
   document.getElementById("brandSub").textContent=t("sub");
   document.getElementById("langs").innerHTML=["fr","en","es","de"].map(function(l){
     return '<button type="button" aria-pressed="'+(lang===l)+'" onclick="setLang(\''+l+'\')">'+l.toUpperCase()+'</button>';}).join("");
-  var items=[["home",t("navHome")],["offers",t("navOffers")],["associations",t("navAssociations")],["tickets",t("navTickets")],["account",t("navAccount")],
+  var items=[["home",t("navHome")],["offers",t("navOffers")],["associations",t("navAssociations")],["soutien",t("s_nav")],["tickets",t("navTickets")],["account",t("navAccount")],
     ["organizer",isAssoc(state.user)?t("navMyAssoc"):t("navOrganizer")],["admin",t("navAdmin")]];
   document.getElementById("mainNav").innerHTML=items.map(function(i){
     var active=state.page===i[0]||(i[0]==="home"&&state.page==="event")||(i[0]==="associations"&&state.page==="assoc");
@@ -1362,6 +1362,7 @@ function loadNotifEmail(){
   }).catch(function(){state.notifEmailLoaded=true;return state.notifEmail;});
 }
 function notifyTicketEmail(type,billet){
+  if(type==="confirmation"&&typeof autoEmailOn==="function"&&!autoEmailOn())return Promise.resolve("disabled");
   return loadNotifEmail().then(function(email){
     return maybeSendEmail(type,email,ticketCtx(billet));
   });
@@ -1778,7 +1779,7 @@ function participantsHtml(eventsList){
       var q=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
       return Object.assign({},w,{queueStatut:q?q.statut:w.statut});})
     .filter(function(w){return w.queueStatut==="en attente"||w.queueStatut==="notifie";})
-    .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+    .sort(function(a,b){var pa=a.prioritaire?0:1,pb=b.prioritaire?0:1;if(pa!==pb)return pa-pb;return String(a.creeLe)<String(b.creeLe)?-1:1;});
   var evPromos=state.promos.filter(function(pr){return pr.evenementId===sel;});
   return '<div class="panel"><h2>'+esc(t("participants"))+'</h2>'
   +'<label>'+esc(t("chooseEvent"))+'<select onchange="state.participantsEvent=this.value;render()">'
@@ -2073,9 +2074,9 @@ function joinWaitlist(e,eventId,catId){
   var priv={id:id,userId:state.user.id,titulaireNom:displayName(state.user),
     emailNotification:email,evenementId:ev.id,evenementTitre:loc(ev.titre),
     categorieId:cat.id,categorie:loc(cat.nom),organisateurId:ev.proprietaireId||"",
-    quantite:qte,statut:"en attente",emailEnvoye:false,creeLe:new Date().toISOString()};
+    quantite:qte,statut:"en attente",emailEnvoye:false,prioritaire:isPriorityMember(),creeLe:new Date().toISOString()};
   var queue={id:id,userId:state.user.id,evenementId:ev.id,categorieId:cat.id,
-    organisateurId:ev.proprietaireId||"",statut:"en attente",creeLe:priv.creeLe};
+    organisateurId:ev.proprietaireId||"",statut:"en attente",prioritaire:priv.prioritaire,creeLe:priv.creeLe};
   var done=function(){
     state.waitlist.push(priv);state.waitlistQueue.push(queue);
     if(isAdmin(state.user)||priv.organisateurId===state.user.id)state.waitlistOrg.push(priv);
@@ -2116,7 +2117,7 @@ function loadWaitlistPositions(){
     mine.forEach(function(entry){
       var queue=state.waitlistQueue.filter(function(w){
         return w.evenementId===entry.evenementId&&w.categorieId===entry.categorieId&&w.statut==="en attente";})
-        .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+        .sort(function(a,b){var pa=a.prioritaire?0:1,pb=b.prioritaire?0:1;if(pa!==pb)return pa-pb;return String(a.creeLe)<String(b.creeLe)?-1:1;});
       var i=queue.findIndex(function(w){return w.id===entry.id;});
       state.waitlistPositions[entry.id]=entry.statut==="notifie"?0:(i>=0?i+1:"…");
     });
@@ -2132,7 +2133,7 @@ function loadWaitlistPositions(){
     mine.forEach(function(entry){
       var queue=all.filter(function(w){
         return w.evenementId===entry.evenementId&&w.categorieId===entry.categorieId&&w.statut==="en attente";})
-        .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+        .sort(function(a,b){var pa=a.prioritaire?0:1,pb=b.prioritaire?0:1;if(pa!==pb)return pa-pb;return String(a.creeLe)<String(b.creeLe)?-1:1;});
       var i=queue.findIndex(function(w){return w.id===entry.id;});
       state.waitlistPositions[entry.id]=entry.statut==="notifie"?0:(i>=0?i+1:"…");
     });
@@ -2184,7 +2185,7 @@ function notifyNextWaitlist(billet,count){
   var applyTo=function(entries){
     var targets=entries.filter(function(w){
       return w.categorieId===billet.categorieId&&w.statut==="en attente"&&w.userId!==billet.userId;})
-      .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;}).slice(0,count);
+      .sort(function(a,b){var pa=a.prioritaire?0:1,pb=b.prioritaire?0:1;if(pa!==pb)return pa-pb;return String(a.creeLe)<String(b.creeLe)?-1:1;}).slice(0,count);
     if(!targets.length)return Promise.resolve();
     if(isRealDb()){
       var batch=db.batch();
@@ -4445,6 +4446,7 @@ function render(){
   else if(state.page==="tickets")html=ticketsHtml();
   else if(state.page==="account")html=accountHtml();
   else if(state.page==="offers")html=offersHtml();
+  else if(state.page==="soutien")html=soutienHtml();
   else if(state.page==="associations")html=associationsHtml();
   else if(state.page==="assoc")html=assocPageHtml();
   else if(state.page==="organizer")html=organizerHtml();
@@ -4519,7 +4521,7 @@ function loadDataFirestore(uid){
   loadEmailConfig(false).then(function(){if(state.page==="admin")render();});
   loadNotifEmail().then(function(){if(state.page==="account")render();});
   loadEventsFirestore().then(function(){render();});
-  loadOffersData(uid);
+  loadOffersData(uid);state.soutienLoaded=false;loadSoutienData();
   loadPlansFirestore().then(function(){render();});
   /* Billets lisibles : les miens, ceux de mes événements si je suis
      une association organisatrice, tous si admin / contrôle. */
@@ -4623,6 +4625,277 @@ if(FIREBASE_READY&&window.firebase){
     });
   }catch(err){/* service indisponible : les exemples restent affichés en lecture */}
 }
+/* ===== Dons, adhésions, boutique, tombola, file prioritaire, e-mail auto =====
+   Sans Stripe : aucune somme n'est encaissée ni simulée sur ce site.
+   Dons, adhésions, commandes et tickets de tombola sont des PROMESSES
+   suivies manuellement par l'association (règlement hors site, statut
+   « en attente de règlement » puis « réglé manuellement »).
+   Collections Firestore à autoriser avant usage réel (base commune
+   benevoles-global-alliance) : campagnesDons, formulesAdhesion,
+   produitsBilletterie, tombolasBilletterie (lecture publique des actifs,
+   écriture organisateur/admin) ; promessesDons, adhesionsBilletterie,
+   commandesBilletterie, ticketsTombola (création par le compte connecté
+   pour lui-même, lecture par lui-même + organisateur/admin, changement
+   de statut réservé organisateur/admin). Sans ces règles, les écritures
+   réelles seront refusées par Firestore. */
+Object.assign(T.fr,{"s_nav":"Dons, adhésions et boutique","s_titre":"Soutenir Global Alliance et ses associations","s_lead":"Faites un don libre, adhérez, commandez un produit ou participez à une tombola.","s_noStripe":"Sans Stripe, aucun paiement n'est réalisé ni simulé sur ce site : votre promesse est enregistrée et suivie manuellement par l'association, le règlement éventuel se fait hors du site.","s_dons":"Dons libres","s_montant":"Montant libre (€)","s_promesseDon":"Promettre ce don","s_donOk":"Merci ! Votre promesse de don est enregistrée, en attente de règlement manuel.","s_anonyme":"Rester anonyme","s_objectif":"Objectif","s_promesses":"Promesses reçues","s_adhesions":"Adhésions d'association","s_adherer":"Adhérer (promesse)","s_adhesionOk":"Votre adhésion est enregistrée, en attente de règlement manuel. Elle vous donne la priorité en liste d'attente.","s_parAn":"par an","s_boutique":"Boutique de produits","s_commander":"Commander (promesse)","s_commandeOk":"Votre commande est enregistrée, en attente de règlement manuel.","s_stock":"Stock","s_rupture":"Rupture de stock","s_tombola":"Tombola","s_ticket":"Prendre un ticket (promesse)","s_ticketOk":"Votre ticket de tombola est enregistré, en attente de règlement manuel.","s_lot":"Lot","s_tirage":"Tirage","s_gagnant":"Gagnant","s_tirer":"Effectuer le tirage","s_mes":"Mes engagements","s_enAttente":"En attente de règlement manuel","s_regle":"Réglé manuellement","s_marquerRegle":"Marquer réglé manuellement","s_annuler":"Annuler","s_gestion":"Gestion (organisateur / administration)","s_creerCampagne":"Créer une campagne de dons","s_creerFormule":"Créer une formule d'adhésion","s_creerProduit":"Créer un produit","s_creerTombola":"Créer une tombola","s_titreChamp":"Titre","s_desc":"Description","s_prix":"Prix affiché (€, à titre d'information)","s_quantite":"Quantité / stock","s_aucun":"Aucun élément pour le moment.","s_prioritaire":"File d'attente prioritaire membres : les adhérents et abonnés actifs passent avant les autres inscriptions en liste d'attente, à date d'inscription égale entre prioritaires.","s_prioritaireBadge":"Prioritaire membre","s_autoEmail":"Envoi automatique de vos billets par e-mail","s_autoEmailNote":"Après chaque réservation, votre billet vous est envoyé automatiquement par e-mail (EmailJS) à votre adresse de notification, si vous en avez renseigné une dans votre compte.","s_autoEmailOn":"Activer l'envoi automatique","s_renvoyer":"Renvoyer mon dernier billet par e-mail","s_connectez":"Connectez-vous pour continuer.","s_creeOk":"Élément créé.","s_numero":"Numéro"});
+Object.assign(T.en,{"s_nav":"Donations, memberships and shop","s_titre":"Support Global Alliance and its associations","s_lead":"Make a free donation, join, order a product or enter a raffle.","s_noStripe":"Without Stripe, no payment is taken or simulated on this site: your pledge is recorded and followed up manually by the association, any payment happens off-site.","s_dons":"Free donations","s_montant":"Free amount (€)","s_promesseDon":"Pledge this donation","s_donOk":"Thank you! Your donation pledge is recorded, awaiting manual settlement.","s_anonyme":"Stay anonymous","s_objectif":"Goal","s_promesses":"Pledges received","s_adhesions":"Association memberships","s_adherer":"Join (pledge)","s_adhesionOk":"Your membership is recorded, awaiting manual settlement. It gives you waitlist priority.","s_parAn":"per year","s_boutique":"Product shop","s_commander":"Order (pledge)","s_commandeOk":"Your order is recorded, awaiting manual settlement.","s_stock":"Stock","s_rupture":"Out of stock","s_tombola":"Raffle","s_ticket":"Get a ticket (pledge)","s_ticketOk":"Your raffle ticket is recorded, awaiting manual settlement.","s_lot":"Prize","s_tirage":"Draw","s_gagnant":"Winner","s_tirer":"Run the draw","s_mes":"My commitments","s_enAttente":"Awaiting manual settlement","s_regle":"Settled manually","s_marquerRegle":"Mark settled manually","s_annuler":"Cancel","s_gestion":"Management (organizer / administration)","s_creerCampagne":"Create a donation campaign","s_creerFormule":"Create a membership plan","s_creerProduit":"Create a product","s_creerTombola":"Create a raffle","s_titreChamp":"Title","s_desc":"Description","s_prix":"Displayed price (€, for information)","s_quantite":"Quantity / stock","s_aucun":"Nothing yet.","s_prioritaire":"Member priority waitlist: active members and subscribers go before other waitlist entries, earliest first among priority entries.","s_prioritaireBadge":"Member priority","s_autoEmail":"Automatic e-mail delivery of your tickets","s_autoEmailNote":"After each booking, your ticket is sent automatically by e-mail (EmailJS) to your notification address, if you set one in your account.","s_autoEmailOn":"Enable automatic sending","s_renvoyer":"Resend my latest ticket by e-mail","s_connectez":"Please sign in to continue.","s_creeOk":"Item created.","s_numero":"Number"});
+Object.assign(T.es,{"s_nav":"Donaciones, membresías y tienda","s_titre":"Apoye a Global Alliance y sus asociaciones","s_lead":"Haga una donación libre, hágase socio, pida un producto o participe en una rifa.","s_noStripe":"Sin Stripe, no se realiza ni se simula ningún pago en este sitio: su promesa se registra y la asociación la sigue manualmente, el pago se hace fuera del sitio.","s_dons":"Donaciones libres","s_montant":"Importe libre (€)","s_promesseDon":"Prometer esta donación","s_donOk":"¡Gracias! Su promesa de donación está registrada, en espera de pago manual.","s_anonyme":"Permanecer anónimo","s_objectif":"Objetivo","s_promesses":"Promesas recibidas","s_adhesions":"Membresías de asociación","s_adherer":"Hacerse socio (promesa)","s_adhesionOk":"Su membresía está registrada, en espera de pago manual. Le da prioridad en la lista de espera.","s_parAn":"por año","s_boutique":"Tienda de productos","s_commander":"Pedir (promesa)","s_commandeOk":"Su pedido está registrado, en espera de pago manual.","s_stock":"Existencias","s_rupture":"Agotado","s_tombola":"Rifa","s_ticket":"Tomar un boleto (promesa)","s_ticketOk":"Su boleto de rifa está registrado, en espera de pago manual.","s_lot":"Premio","s_tirage":"Sorteo","s_gagnant":"Ganador","s_tirer":"Realizar el sorteo","s_mes":"Mis compromisos","s_enAttente":"En espera de pago manual","s_regle":"Pagado manualmente","s_marquerRegle":"Marcar pagado manualmente","s_annuler":"Cancelar","s_gestion":"Gestión (organizador / administración)","s_creerCampagne":"Crear una campaña de donaciones","s_creerFormule":"Crear una fórmula de membresía","s_creerProduit":"Crear un producto","s_creerTombola":"Crear una rifa","s_titreChamp":"Título","s_desc":"Descripción","s_prix":"Precio mostrado (€, a título informativo)","s_quantite":"Cantidad / existencias","s_aucun":"Nada por ahora.","s_prioritaire":"Lista de espera prioritaria para socios: los socios y abonados activos pasan antes que las demás inscripciones, por orden de inscripción entre prioritarios.","s_prioritaireBadge":"Prioridad socio","s_autoEmail":"Envío automático de sus entradas por correo","s_autoEmailNote":"Tras cada reserva, su entrada se envía automáticamente por correo (EmailJS) a su dirección de notificación, si indicó una en su cuenta.","s_autoEmailOn":"Activar el envío automático","s_renvoyer":"Reenviar mi última entrada por correo","s_connectez":"Inicie sesión para continuar.","s_creeOk":"Elemento creado.","s_numero":"Número"});
+Object.assign(T.de,{"s_nav":"Spenden, Mitgliedschaften und Shop","s_titre":"Unterstützen Sie Global Alliance und seine Vereine","s_lead":"Spenden Sie frei, werden Sie Mitglied, bestellen Sie ein Produkt oder nehmen Sie an einer Tombola teil.","s_noStripe":"Ohne Stripe wird auf dieser Website keine Zahlung durchgeführt oder simuliert: Ihr Versprechen wird gespeichert und vom Verein manuell nachverfolgt, die Zahlung erfolgt außerhalb der Website.","s_dons":"Freie Spenden","s_montant":"Freier Betrag (€)","s_promesseDon":"Diese Spende versprechen","s_donOk":"Vielen Dank! Ihr Spendenversprechen ist gespeichert und wartet auf manuelle Zahlung.","s_anonyme":"Anonym bleiben","s_objectif":"Ziel","s_promesses":"Erhaltene Versprechen","s_adhesions":"Vereinsmitgliedschaften","s_adherer":"Mitglied werden (Versprechen)","s_adhesionOk":"Ihre Mitgliedschaft ist gespeichert und wartet auf manuelle Zahlung. Sie gibt Ihnen Wartelisten-Priorität.","s_parAn":"pro Jahr","s_boutique":"Produktshop","s_commander":"Bestellen (Versprechen)","s_commandeOk":"Ihre Bestellung ist gespeichert und wartet auf manuelle Zahlung.","s_stock":"Bestand","s_rupture":"Ausverkauft","s_tombola":"Tombola","s_ticket":"Ein Los nehmen (Versprechen)","s_ticketOk":"Ihr Tombola-Los ist gespeichert und wartet auf manuelle Zahlung.","s_lot":"Preis","s_tirage":"Ziehung","s_gagnant":"Gewinner","s_tirer":"Ziehung durchführen","s_mes":"Meine Verpflichtungen","s_enAttente":"Wartet auf manuelle Zahlung","s_regle":"Manuell bezahlt","s_marquerRegle":"Als manuell bezahlt markieren","s_annuler":"Abbrechen","s_gestion":"Verwaltung (Veranstalter / Administration)","s_creerCampagne":"Spendenkampagne erstellen","s_creerFormule":"Mitgliedsformel erstellen","s_creerProduit":"Produkt erstellen","s_creerTombola":"Tombola erstellen","s_titreChamp":"Titel","s_desc":"Beschreibung","s_prix":"Angezeigter Preis (€, zur Information)","s_quantite":"Menge / Bestand","s_aucun":"Noch nichts.","s_prioritaire":"Prioritäre Warteliste für Mitglieder: Aktive Mitglieder und Abonnenten stehen vor anderen Wartelisteneinträgen, unter Prioritären nach Anmeldedatum.","s_prioritaireBadge":"Mitglieder-Priorität","s_autoEmail":"Automatischer E-Mail-Versand Ihrer Tickets","s_autoEmailNote":"Nach jeder Buchung wird Ihr Ticket automatisch per E-Mail (EmailJS) an Ihre Benachrichtigungsadresse gesendet, falls Sie eine in Ihrem Konto angegeben haben.","s_autoEmailOn":"Automatischen Versand aktivieren","s_renvoyer":"Mein letztes Ticket erneut per E-Mail senden","s_connectez":"Bitte melden Sie sich an, um fortzufahren.","s_creeOk":"Element erstellt.","s_numero":"Nummer"});
+state.campagnesDons=[];state.promessesDons=[];state.formulesAdhesion=[];state.adhesions=[];
+state.produits=[];state.commandes=[];state.tombolas=[];state.ticketsTombola=[];state.soutienLoaded=false;
+function autoEmailOn(){try{return localStorage.getItem("ga_auto_email")!=="0";}catch(e){return true;}}
+function setAutoEmail(v){try{localStorage.setItem("ga_auto_email",v?"1":"0");}catch(e){}render();}
+function isPriorityMember(){
+  if(!state.user)return false;
+  var adh=state.adhesions.some(function(a){return a.userId===state.user.id&&a.statut!=="annulé";});
+  var sub=state.subscriptions.some(function(s){return s.userId===state.user.id&&!subExpired(s);});
+  return adh||sub;
+}
+function soutienSave(coll,data,localArr,okMsg){
+  data.creeLe=new Date().toISOString();data.statut=data.statut||"en attente de règlement";
+  var done=function(){localArr.unshift(Object.assign({id:"loc-"+Date.now().toString(36)},data));
+    state.msg={type:"ok",text:okMsg};render();};
+  if(isRealDb()){db.collection(coll).add(data).then(function(ref){
+    localArr.unshift(Object.assign({id:ref.id},data));
+    state.msg={type:"ok",text:okMsg};render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});return;}
+  done();
+}
+function loadSoutienData(){
+  if(state.soutienLoaded||!db)return;state.soutienLoaded=true;
+  [["campagnesDons",state.campagnesDons],["formulesAdhesion",state.formulesAdhesion],
+   ["produitsBilletterie",state.produits],["tombolasBilletterie",state.tombolas]].forEach(function(p){
+    db.collection(p[0]).get().then(function(snap){
+      mergeById(p[1],snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}));render();
+    }).catch(function(){});});
+  if(!state.user)return;
+  var uid=state.user.id,mgr=isAdmin(state.user)||isAssoc(state.user);
+  [["promessesDons",state.promessesDons],["adhesionsBilletterie",state.adhesions],
+   ["commandesBilletterie",state.commandes],["ticketsTombola",state.ticketsTombola]].forEach(function(p){
+    var q=mgr?(isAdmin(state.user)?db.collection(p[0]).get()
+      :db.collection(p[0]).where("organisateurId","==",uid).get())
+      :db.collection(p[0]).where("userId","==",uid).get();
+    q.then(function(snap){mergeById(p[1],snap.docs.map(function(d){
+      return Object.assign({id:d.id},d.data());}));render();}).catch(function(){});
+    if(mgr)db.collection(p[0]).where("userId","==",uid).get().then(function(snap){
+      mergeById(p[1],snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}));render();
+    }).catch(function(){});});
+}
+function promesseDon(e,campagneId){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("s_connectez")};render();return false;}
+  var c=state.campagnesDons.filter(function(x){return x.id===campagneId;})[0]||{};
+  var montant=Math.max(1,parseFloat(e.target.montant.value)||0);
+  soutienSave("promessesDons",{userId:state.user.id,campagneId:campagneId,
+    campagneTitre:c.titre||"",montant:montant,anonyme:!!e.target.anonyme.checked,
+    donateurNom:e.target.anonyme.checked?"":displayName(state.user),
+    organisateurId:c.organisateurId||"",organisateurNom:c.organisateurNom||""},
+    state.promessesDons,t("s_donOk"));return false;
+}
+function adherer(formuleId){
+  if(!state.user){state.msg={type:"warn",text:t("s_connectez")};render();return;}
+  var f=state.formulesAdhesion.filter(function(x){return x.id===formuleId;})[0];if(!f)return;
+  soutienSave("adhesionsBilletterie",{userId:state.user.id,membreNom:displayName(state.user),
+    formuleId:f.id,formuleTitre:f.titre,prixAffiche:Number(f.prixAffiche||0),
+    organisateurId:f.organisateurId||"",organisateurNom:f.organisateurNom||"",
+    expireLe:new Date(Date.now()+365*86400000).toISOString()},
+    state.adhesions,t("s_adhesionOk"));
+}
+function commanderProduit(e,produitId){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("s_connectez")};render();return false;}
+  var p=state.produits.filter(function(x){return x.id===produitId;})[0];if(!p)return false;
+  var qte=Math.max(1,Math.min(20,parseInt(e.target.qte.value,10)||1));
+  if(Number(p.stock||0)<qte){state.msg={type:"bad",text:t("s_rupture")};render();return false;}
+  p.stock=Number(p.stock||0)-qte;
+  if(isRealDb())db.collection("produitsBilletterie").doc(p.id)
+    .update({stock:p.stock}).catch(function(){});
+  soutienSave("commandesBilletterie",{userId:state.user.id,clientNom:displayName(state.user),
+    produitId:p.id,produitTitre:p.titre,quantite:qte,
+    prixAffiche:Number(p.prixAffiche||0),totalAffiche:Number(p.prixAffiche||0)*qte,
+    organisateurId:p.organisateurId||"",organisateurNom:p.organisateurNom||""},
+    state.commandes,t("s_commandeOk"));return false;
+}
+function ticketTombola(tombolaId){
+  if(!state.user){state.msg={type:"warn",text:t("s_connectez")};render();return;}
+  var tb=state.tombolas.filter(function(x){return x.id===tombolaId;})[0];if(!tb)return;
+  var numero="GA-TOMB-"+Math.random().toString(36).slice(2,8).toUpperCase();
+  soutienSave("ticketsTombola",{userId:state.user.id,participantNom:displayName(state.user),
+    tombolaId:tb.id,tombolaTitre:tb.titre,numero:numero,
+    prixAffiche:Number(tb.prixAffiche||0),
+    organisateurId:tb.organisateurId||"",organisateurNom:tb.organisateurNom||""},
+    state.ticketsTombola,t("s_ticketOk")+" "+t("s_numero")+" : "+numero);
+}
+function tirerTombola(tombolaId){
+  var tb=state.tombolas.filter(function(x){return x.id===tombolaId;})[0];if(!tb)return;
+  var tickets=state.ticketsTombola.filter(function(x){
+    return x.tombolaId===tombolaId&&x.statut!=="annulé";});
+  if(!tickets.length){state.msg={type:"warn",text:t("s_aucun")};render();return;}
+  var gagnant=tickets[Math.floor(Math.random()*tickets.length)];
+  tb.gagnantNom=gagnant.participantNom||"";tb.gagnantNumero=gagnant.numero||"";
+  tb.tirageLe=new Date().toISOString();
+  if(isRealDb())db.collection("tombolasBilletterie").doc(tb.id).update({
+    gagnantNom:tb.gagnantNom,gagnantNumero:tb.gagnantNumero,tirageLe:tb.tirageLe
+  }).catch(function(){});
+  state.msg={type:"ok",text:t("s_gagnant")+" : "+tb.gagnantNom+" ("+tb.gagnantNumero+")"};
+  render();
+}
+function statutSoutien(coll,arr,id,statut){
+  var item=arr.filter(function(x){return x.id===id;})[0];if(!item)return;
+  item.statut=statut;
+  if(isRealDb()&&String(id).indexOf("loc-")!==0)
+    db.collection(coll).doc(id).update({statut:statut}).catch(function(){});
+  render();
+}
+function creerSoutien(e,kind){
+  e.preventDefault();if(!state.user)return false;
+  var f=e.target,base={titre:f.titre.value.trim(),description:f.description.value.trim(),
+    prixAffiche:parseFloat(f.prix.value)||0,actif:true,
+    organisateurId:state.user.id,
+    organisateurNom:isAssoc(state.user)?(state.user.nomAssociation||displayName(state.user)):"Global Alliance",
+    creeLe:new Date().toISOString()};
+  var map={campagne:["campagnesDons",state.campagnesDons],
+    formule:["formulesAdhesion",state.formulesAdhesion],
+    produit:["produitsBilletterie",state.produits],
+    tombola:["tombolasBilletterie",state.tombolas]};
+  if(kind==="campagne")base.objectif=parseFloat(f.extra.value)||0;
+  if(kind==="produit")base.stock=parseInt(f.extra.value,10)||0;
+  if(kind==="tombola"){base.lot=f.extra.value.trim();}
+  var coll=map[kind][0],arr=map[kind][1];
+  if(isRealDb()){db.collection(coll).add(base).then(function(ref){
+    arr.unshift(Object.assign({id:ref.id},base));
+    state.msg={type:"ok",text:t("s_creeOk")};render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});}
+  else{arr.unshift(Object.assign({id:"loc-"+Date.now().toString(36)},base));
+    state.msg={type:"ok",text:t("s_creeOk")};render();}
+  return false;
+}
+function statutLabelS(s){return s==="réglé manuellement"?t("s_regle")
+  :(s==="annulé"?t("s_annuler"):t("s_enAttente"));}
+function mesEngagementsHtml(){
+  if(!state.user)return "";
+  var rows=[];
+  function add(arr,label,extra){arr.filter(function(x){return x.userId===state.user.id;})
+    .forEach(function(x){rows.push("<li><span>"+esc(label)+" — "+esc(extra(x))+"</span><strong>"
+      +esc(statutLabelS(x.statut))+"</strong></li>");});}
+  add(state.promessesDons,t("s_dons"),function(x){return (x.campagneTitre||"")+" · "+fmtPrice(Number(x.montant||0));});
+  add(state.adhesions,t("s_adhesions"),function(x){return x.formuleTitre||"";});
+  add(state.commandes,t("s_boutique"),function(x){return (x.produitTitre||"")+" × "+(x.quantite||1);});
+  add(state.ticketsTombola,t("s_tombola"),function(x){return x.numero||"";});
+  return '<div class="panel"><h2>'+esc(t("s_mes"))+'</h2>'
+    +(rows.length?'<ul class="cats">'+rows.join("")+"</ul>":"<p>"+esc(t("s_aucun"))+"</p>")+"</div>";
+}
+function gestionSoutienHtml(){
+  if(!(isAdmin(state.user)||isAssoc(state.user)))return "";
+  function form(kind,label,extraLabel,extraType){
+    return '<form class="panel" onsubmit="return creerSoutien(event,\''+kind+'\')">'
+    +"<h3>"+esc(label)+"</h3>"
+    +'<label>'+esc(t("s_titreChamp"))+'<input name="titre" required></label>'
+    +'<label>'+esc(t("s_desc"))+'<input name="description"></label>'
+    +'<label>'+esc(t("s_prix"))+'<input name="prix" type="number" min="0" step="0.01" value="0"></label>'
+    +'<label>'+esc(extraLabel)+'<input name="extra" type="'+extraType+'"></label>'
+    +'<button type="submit" class="btn gold">'+esc(label)+"</button></form>";}
+  function suivi(arr,coll,label,extra){
+    var rows=arr.map(function(x){
+      return "<li><span>"+esc(extra(x))+" — "+esc(statutLabelS(x.statut))+"</span>"
+      +(x.statut!=="réglé manuellement"
+        ?'<button type="button" class="btn" onclick="statutSoutien(\''+coll+"',state."
+          +({promessesDons:"promessesDons",adhesionsBilletterie:"adhesions",
+             commandesBilletterie:"commandes",ticketsTombola:"ticketsTombola"}[coll])
+          +",'"+x.id+"','réglé manuellement')\">"+esc(t("s_marquerRegle"))+"</button>":"")
+      +"</li>";}).join("");
+    return '<div class="panel"><h3>'+esc(label)+"</h3>"
+      +(rows?'<ul class="cats">'+rows+"</ul>":"<p>"+esc(t("s_aucun"))+"</p>")+"</div>";}
+  return "<h2>"+esc(t("s_gestion"))+"</h2>"
+    +form("campagne",t("s_creerCampagne"),t("s_objectif")+" (€)","number")
+    +form("formule",t("s_creerFormule"),"","hidden")
+    +form("produit",t("s_creerProduit"),t("s_stock"),"number")
+    +form("tombola",t("s_creerTombola"),t("s_lot"),"text")
+    +suivi(state.promessesDons,"promessesDons",t("s_promesses"),
+      function(x){return (x.anonyme?"":(x.donateurNom||"")+" · ")+(x.campagneTitre||"")+" · "+fmtPrice(Number(x.montant||0));})
+    +suivi(state.adhesions,"adhesionsBilletterie",t("s_adhesions"),
+      function(x){return (x.membreNom||"")+" · "+(x.formuleTitre||"");})
+    +suivi(state.commandes,"commandesBilletterie",t("s_boutique"),
+      function(x){return (x.clientNom||"")+" · "+(x.produitTitre||"")+" × "+(x.quantite||1);})
+    +suivi(state.ticketsTombola,"ticketsTombola",t("s_tombola"),
+      function(x){return (x.participantNom||"")+" · "+(x.numero||"");});
+}
+function soutienHtml(){
+  loadSoutienData();
+  var campagnes=state.campagnesDons.filter(function(c){return c.actif!==false;});
+  var formules=state.formulesAdhesion.filter(function(c){return c.actif!==false;});
+  var produits=state.produits.filter(function(c){return c.actif!==false;});
+  var tombolas=state.tombolas.filter(function(c){return c.actif!==false;});
+  var dernierBillet=state.billets.filter(function(b){
+    return state.user&&b.userId===state.user.id&&b.statut==="Réservé";})[0];
+  return '<h1 class="page">'+esc(t("s_titre"))+'</h1><p class="lead">'+esc(t("s_lead"))+"</p>"
+  +bannerHtml()+msgHtml()
+  +'<p class="msg warn">'+esc(t("s_noStripe"))+"</p>"
+  +'<p class="hint">'+esc(t("s_prioritaire"))+"</p>"
+  +"<h2>"+esc(t("s_dons"))+"</h2>"
+  +(campagnes.length?'<div class="grid">'+campagnes.map(function(c){
+      var recu=state.promessesDons.filter(function(x){return x.campagneId===c.id;})
+        .reduce(function(s,x){return s+Number(x.montant||0);},0);
+      return '<article class="card"><h3>'+esc(c.titre)+"</h3><p>"+esc(c.description||"")+"</p>"
+      +(c.organisateurNom?'<p class="hint"><strong>'+esc(c.organisateurNom)+"</strong></p>":"")
+      +(Number(c.objectif||0)>0?'<p class="hint">'+esc(t("s_objectif"))+" : "
+        +esc(fmtPrice(Number(c.objectif)))+" · "+esc(t("s_promesses"))+" : "
+        +esc(fmtPrice(recu))+"</p>":"")
+      +'<form onsubmit="return promesseDon(event,\''+c.id+'\')">'
+      +'<label>'+esc(t("s_montant"))+'<input name="montant" type="number" min="1" step="1" value="10" required></label>'
+      +'<label><input type="checkbox" name="anonyme"> '+esc(t("s_anonyme"))+"</label>"
+      +'<button type="submit" class="btn gold">'+esc(t("s_promesseDon"))+"</button></form></article>";
+    }).join("")+"</div>":'<div class="panel"><p>'+esc(t("s_aucun"))+"</p></div>")
+  +"<h2>"+esc(t("s_adhesions"))+"</h2>"
+  +(formules.length?'<div class="grid">'+formules.map(function(f){
+      return '<article class="card"><h3>'+esc(f.titre)+"</h3><p>"+esc(f.description||"")+"</p>"
+      +(f.organisateurNom?'<p class="hint"><strong>'+esc(f.organisateurNom)+"</strong></p>":"")
+      +'<p><strong>'+esc(fmtPrice(Number(f.prixAffiche||0)))+" / "+esc(t("s_parAn"))+"</strong></p>"
+      +'<button type="button" class="btn gold" onclick="adherer(\''+f.id+'\')">'
+      +esc(t("s_adherer"))+"</button></article>";}).join("")+"</div>"
+    :'<div class="panel"><p>'+esc(t("s_aucun"))+"</p></div>")
+  +"<h2>"+esc(t("s_boutique"))+"</h2>"
+  +(produits.length?'<div class="grid">'+produits.map(function(p){
+      return '<article class="card"><h3>'+esc(p.titre)+"</h3><p>"+esc(p.description||"")+"</p>"
+      +'<p><strong>'+esc(fmtPrice(Number(p.prixAffiche||0)))+"</strong> · "
+      +esc(t("s_stock"))+" : "+esc(String(Number(p.stock||0)))+"</p>"
+      +(Number(p.stock||0)>0
+        ?'<form onsubmit="return commanderProduit(event,\''+p.id+'\')">'
+          +'<label>'+esc(t("s_quantite"))+'<input name="qte" type="number" min="1" max="20" value="1"></label>'
+          +'<button type="submit" class="btn gold">'+esc(t("s_commander"))+"</button></form>"
+        :'<p class="msg warn">'+esc(t("s_rupture"))+"</p>")
+      +"</article>";}).join("")+"</div>"
+    :'<div class="panel"><p>'+esc(t("s_aucun"))+"</p></div>")
+  +"<h2>"+esc(t("s_tombola"))+"</h2>"
+  +(tombolas.length?'<div class="grid">'+tombolas.map(function(tb){
+      return '<article class="card"><h3>'+esc(tb.titre)+"</h3><p>"+esc(tb.description||"")+"</p>"
+      +(tb.lot?'<p class="hint">'+esc(t("s_lot"))+" : "+esc(tb.lot)+"</p>":"")
+      +'<p><strong>'+esc(fmtPrice(Number(tb.prixAffiche||0)))+"</strong></p>"
+      +(tb.gagnantNom?'<p class="msg ok">'+esc(t("s_gagnant"))+" : "+esc(tb.gagnantNom)
+          +" ("+esc(tb.gagnantNumero||"")+")</p>"
+        :'<button type="button" class="btn gold" onclick="ticketTombola(\''+tb.id+'\')">'
+          +esc(t("s_ticket"))+"</button>")
+      +((isAdmin(state.user)||(state.user&&tb.organisateurId===state.user.id))&&!tb.gagnantNom
+        ?'<button type="button" class="btn" onclick="tirerTombola(\''+tb.id+'\')">'
+          +esc(t("s_tirer"))+"</button>":"")
+      +"</article>";}).join("")+"</div>"
+    :'<div class="panel"><p>'+esc(t("s_aucun"))+"</p></div>")
+  +mesEngagementsHtml()
+  +'<div class="panel"><h2>'+esc(t("s_autoEmail"))+"</h2><p>"+esc(t("s_autoEmailNote"))+"</p>"
+  +'<label><input type="checkbox" '+(autoEmailOn()?"checked":"")
+  +' onchange="setAutoEmail(this.checked)"> '+esc(t("s_autoEmailOn"))+"</label>"
+  +(dernierBillet?'<p><button type="button" class="btn" onclick="renvoyerDernierBillet()">'
+      +esc(t("s_renvoyer"))+"</button></p>":"")
+  +"</div>"
+  +gestionSoutienHtml();
+}
+function renvoyerDernierBillet(){
+  var b=state.billets.filter(function(x){
+    return state.user&&x.userId===state.user.id&&x.statut==="Réservé";})[0];
+  if(!b)return;
+  notifyTicketEmail("confirmation",b).then(function(result){
+    emailFeedback(t("myTickets")+" — "+b.evenementTitre+".",result);});
+}
+
 </script>
 </body>
 </html>
