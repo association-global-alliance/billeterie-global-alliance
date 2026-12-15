@@ -160,6 +160,12 @@ input[type=color]{padding:4px;height:44px}
 .scanbox video{width:min(420px,100%);aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px;border:1px solid var(--line)}
 .status.Transféré{color:var(--muted)}.status.Transfert{color:var(--warn)}
 .codebig{font-size:20px;font-weight:800;letter-spacing:.08em;background:var(--gold2);border:1px dashed var(--gold);border-radius:10px;padding:10px 14px;display:inline-block;word-break:break-all}
+.catrow{grid-template-columns:1.3fr .7fr .7fr .8fr .8fr 1.2fr auto}
+.catrow .csub{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.catrow .csub label{flex:1 1 170px}
+@media(max-width:900px){.catrow{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.catrow{grid-template-columns:1fr}}
+.crossed{text-decoration:line-through;color:var(--muted);font-weight:600}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -371,6 +377,82 @@ input[type=color]{padding:4px;height:44px}
    tandis que la
    notification dans le compte du participant est immédiate dès
    l'annulation qui libère la place. Aucun envoi n'est simulé.
+   --- Ajouts : comptabilité manuelle sans Stripe ---
+     remboursements { userId, titulaireNom, organisateurId, evenementId,
+                  evenementTitre, billetId, numero, montant,
+                  moyen:"virement"|"especes"|"cheque"|"autre",
+                  statut:"à effectuer"|"effectué"|"annulé",
+                  reference, note, creePar, creeLe, effectueLe }
+                  (remboursement effectué HORS du site par l'association,
+                  seulement suivi ici ; aucun argent ne transite par le site)
+     avoirs       { code (id du document = GA-AV-XXXXXX), montant,
+                  soldeRestant, statut:"actif"|"utilisé"|"annulé",
+                  userId, beneficiaireNom, organisateurId, evenementId,
+                  evenementTitre, billetId, numero, expireLe, note,
+                  creePar, creeLe, dernierUsageLe, dernierBillet }
+                  (lecture unitaire par tout compte connecté connaissant
+                  le code, comme les codes promo ; pas de listage public)
+     notificationsBilletterie { userId, type, titre, message,
+                  evenementId, lu, creeLe }
+                  (notification dans le compte : annulation d'événement,
+                  remboursement, avoir)
+     evenements   champs ajoutés : statut "annulé", annuleLe,
+                  annulationMotif ; categories[] champs ajoutés :
+                  condition, venteDebut, venteFin, prixBarre (tarifs
+                  multiples : prévente, tarif sous condition, prix barré).
+     billets      champs ajoutés : avoirCode, avoirMontant,
+                  annulationMotif, annuleLe.
+   RÈGLES FIRESTORE À PUBLIER pour ces ajouts (à ajouter aux règles
+   existantes de la base commune benevoles-global-alliance) :
+     match /remboursements/{id} {
+       allow get, list: if request.auth != null && (isAdmin()
+         || resource.data.userId == request.auth.uid
+         || resource.data.organisateurId == request.auth.uid);
+       allow create: if request.auth != null && (isAdmin()
+         || request.resource.data.organisateurId == request.auth.uid);
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.organisateurId == request.auth.uid);
+       allow delete: if false;
+     }
+     match /avoirs/{code} {
+       allow get: if request.auth != null;
+       allow list: if request.auth != null && (isAdmin()
+         || resource.data.organisateurId == request.auth.uid
+         || resource.data.userId == request.auth.uid);
+       allow create: if request.auth != null && (isAdmin()
+         || request.resource.data.organisateurId == request.auth.uid);
+       // Organisateur/admin : tout. Participant qui utilise son avoir :
+       // uniquement soldeRestant en baisse + statut + dernier usage.
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.organisateurId == request.auth.uid
+         || (request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['soldeRestant','statut','dernierUsageLe','dernierBillet'])
+             && request.resource.data.soldeRestant < resource.data.soldeRestant
+             && request.resource.data.soldeRestant >= 0));
+       allow delete: if false;
+     }
+     match /notificationsBilletterie/{id} {
+       allow get, list: if request.auth != null
+         && resource.data.userId == request.auth.uid;
+       allow create: if request.auth != null;
+       allow update: if request.auth != null
+         && resource.data.userId == request.auth.uid
+         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lu']);
+       allow delete: if request.auth != null
+         && resource.data.userId == request.auth.uid;
+     }
+     // billets : transitions supplémentaires à autoriser :
+     // - organisateur/admin : Réservé -> Annulé (annulation d'événement,
+     //   diff limité à ['statut','annulationMotif','annuleLe']) ;
+     // - création avec avoirCode/avoirMontant par le participant.
+     // evenements : organisateur/admin peuvent passer statut à "annulé"
+     // (+ annuleLe, annulationMotif) ; lecture temps réel (onSnapshot)
+     // des événements publiés et de ses billets déjà couverte par les
+     // règles de lecture existantes.
+   Contrôle hors ligne : la liste des billets téléchargée et la file
+   des entrées en attente restent dans le navigateur de l'appareil de
+   contrôle (localStorage), sans adresse e-mail ; synchronisation au
+   retour du réseau avec vérification du statut côté Firestore.
    Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
    supérieur à 0 ET un lien de paiement Stripe renseigné par
    l'administration, le bouton « Payer » redirige vers ce lien.
@@ -542,6 +624,10 @@ Object.assign(T.fr,{"tabStats": "Statistiques", "statsT": "Statistiques", "stats
 Object.assign(T.en,{"tabStats": "Statistics", "statsT": "Statistics", "statsLead": "Booked, checked-in and cancelled tickets, occupancy and displayed revenue, by event and by association.", "statReserved": "Booked tickets (seats)", "statEntered": "Checked in (seats)", "statCancelled": "Cancelled (seats)", "statFill": "Occupancy", "statRevenue": "Displayed revenue", "statRevenueNote": "Displayed revenue: total price of booked and checked-in tickets, after promo codes. No payment is taken on this site until Stripe is connected.", "statByEvent": "By event", "statByAssoc": "By association", "statWaitlist": "On waiting list", "assocCol": "Association", "exportCsv": "Export participants (CSV)", "promoT": "Promo codes", "promoCode": "Promo code", "promoApply": "Apply", "promoApplied": "Promo code applied", "promoInvalid": "This promo code is not valid for this event.", "promoExpired": "This promo code is no longer valid (validity dates).", "promoExhausted": "This promo code has reached its usage limit.", "promoType": "Discount type", "promoPercent": "Percentage (%)", "promoAmount": "Amount (€)", "promoValue": "Value", "promoLimit": "Usage limit", "promoLimitHint": "0 = unlimited. Leave the code empty to create no promo code.", "promoFrom": "Valid from", "promoTo": "Valid until", "promoActive": "Active", "promoUses": "use(s)", "addPromo": "Add a promo code", "promoUnit": "Price with promo code", "promoTotal": "Total with promo code", "totalPrice": "Total", "pricePaid": "Ticket price", "waitlistT": "Waiting list", "waitlistJoin": "Join the waiting list", "waitlistJoined": "You are on the waiting list. As soon as a seat frees up, you will be notified immediately in your account; the email will be sent from the organising association's space (automatically when it is opened) if you gave an address.", "waitlistPosition": "Your position", "waitlistLeave": "Leave the waiting list", "waitlistLeft": "You have left the waiting list.", "waitlistNotified": "A seat has freed up for you: book quickly, it is not held.", "waitlistMine": "My waiting list", "waitlistNone": "You are not on any waiting list.", "waitlistEmail": "Email to be notified (optional)", "waitlistNote": "Category sold out: join the waiting list. As soon as a seat frees up, you will be notified immediately in your account; the email will be sent from the organising association's space (automatically when it is opened).", "waitlistSendEmail": "Send the “seat available” email", "waitlistEmailSent": "“Seat available” email sent.", "waitlistWaiting": "Waiting", "waitlistNotifiedShort": "Seat available — book now", "transferT": "Transfer this ticket", "transferEmail": "Recipient email (optional, to send them the code)", "transferCreate": "Generate a transfer code", "transferCode": "Transfer code", "transferCodeHint": "Give this code to the recipient: they enter it under “My tickets” to receive the ticket. Your ticket is blocked at entry control while the transfer is pending; once accepted it is invalidated and replaced by a new ticket for the recipient.", "transferCancel": "Cancel the transfer", "transferCancelled": "Transfer cancelled: your ticket is valid again.", "transferReceive": "Receive a transferred ticket", "transferReceiveBtn": "Receive the ticket", "transferReceived": "Ticket received: it is now in your tickets, with a new number. The old ticket is invalidated.", "transferInvalid": "This transfer code is unknown, cancelled or already used.", "transferOwn": "You cannot receive your own ticket.", "transferred": "Transferred", "transferInProgress": "Transfer in progress", "entryTransferred": "Ticket refused: this ticket was transferred or a transfer is in progress.", "scanBtn": "Scan the QR code with the camera", "scanStop": "Stop the camera", "scanHint": "Point the camera at the ticket QR code: the number is read automatically, then entry is confirmed. Manual entry remains available below.", "scanNoCamera": "Camera unavailable on this device or browser: type the number manually.", "scanDenied": "Camera access denied: allow the camera or type the number manually."});
 Object.assign(T.es,{"tabStats": "Estadísticas", "statsT": "Estadísticas", "statsLead": "Entradas reservadas, utilizadas y canceladas, ocupación e ingresos mostrados, por evento y por asociación.", "statReserved": "Entradas reservadas (plazas)", "statEntered": "Utilizadas (plazas)", "statCancelled": "Canceladas (plazas)", "statFill": "Ocupación", "statRevenue": "Ingresos mostrados", "statRevenueNote": "Ingresos mostrados: total de los precios de las entradas reservadas y utilizadas, tras los códigos promocionales. No se realiza ningún cobro en este sitio mientras Stripe no esté conectado.", "statByEvent": "Por evento", "statByAssoc": "Por asociación", "statWaitlist": "En lista de espera", "assocCol": "Asociación", "exportCsv": "Exportar participantes (CSV)", "promoT": "Códigos promocionales", "promoCode": "Código promocional", "promoApply": "Aplicar", "promoApplied": "Código promocional aplicado", "promoInvalid": "Este código promocional no es válido para este evento.", "promoExpired": "Este código promocional ya no es válido (fechas de validez).", "promoExhausted": "Este código promocional ha alcanzado su límite de usos.", "promoType": "Tipo de descuento", "promoPercent": "Porcentaje (%)", "promoAmount": "Importe (€)", "promoValue": "Valor", "promoLimit": "Límite de usos", "promoLimitHint": "0 = ilimitado. Deje el código vacío para no crear ningún código.", "promoFrom": "Válido desde", "promoTo": "Válido hasta", "promoActive": "Activo", "promoUses": "uso(s)", "addPromo": "Añadir un código promocional", "promoUnit": "Precio con código", "promoTotal": "Total con código", "totalPrice": "Total", "pricePaid": "Precio de la entrada", "waitlistT": "Lista de espera", "waitlistJoin": "Unirse a la lista de espera", "waitlistJoined": "Está en la lista de espera. En cuanto se libere una plaza, recibirá un aviso inmediato en su cuenta; el correo se enviará desde el espacio de la asociación organizadora (automáticamente al abrirlo) si indicó una dirección.", "waitlistPosition": "Su posición", "waitlistLeave": "Salir de la lista de espera", "waitlistLeft": "Ha salido de la lista de espera.", "waitlistNotified": "Se ha liberado una plaza para usted: reserve rápido, no está bloqueada.", "waitlistMine": "Mi lista de espera", "waitlistNone": "No está en ninguna lista de espera.", "waitlistEmail": "Correo para recibir el aviso (opcional)", "waitlistNote": "Categoría completa: únase a la lista de espera. En cuanto se libere una plaza, recibirá un aviso inmediato en su cuenta; el correo se enviará desde el espacio de la asociación organizadora (automáticamente al abrirlo).", "waitlistSendEmail": "Enviar el correo «plaza liberada»", "waitlistEmailSent": "Correo «plaza liberada» enviado.", "waitlistWaiting": "En espera", "waitlistNotifiedShort": "Plaza liberada — a reservar", "transferT": "Transferir esta entrada", "transferEmail": "Correo del destinatario (opcional, para enviarle el código)", "transferCreate": "Generar un código de transferencia", "transferCode": "Código de transferencia", "transferCodeHint": "Comunique este código al destinatario: lo introducirá en «Mis entradas» para recibir la entrada. Su entrada queda bloqueada en el control mientras la transferencia está en curso; una vez aceptada, queda invalidada y sustituida por una nueva entrada para el destinatario.", "transferCancel": "Cancelar la transferencia", "transferCancelled": "Transferencia cancelada: su entrada vuelve a ser válida.", "transferReceive": "Recibir una entrada transferida", "transferReceiveBtn": "Recibir la entrada", "transferReceived": "Entrada recibida: ya está en sus entradas, con un nuevo número. La entrada anterior queda invalidada.", "transferInvalid": "Este código de transferencia es desconocido, está cancelado o ya se usó.", "transferOwn": "No puede recibir su propia entrada.", "transferred": "Transferida", "transferInProgress": "Transferencia en curso", "entryTransferred": "Entrada rechazada: esta entrada fue transferida o hay una transferencia en curso.", "scanBtn": "Escanear el código QR con la cámara", "scanStop": "Detener la cámara", "scanHint": "Apunte la cámara al código QR de la entrada: el número se lee automáticamente y se valida la entrada. La introducción manual sigue disponible abajo.", "scanNoCamera": "Cámara no disponible en este dispositivo o navegador: introduzca el número manualmente.", "scanDenied": "Acceso a la cámara denegado: autorice la cámara o introduzca el número manualmente."});
 Object.assign(T.de,{"tabStats": "Statistiken", "statsT": "Statistiken", "statsLead": "Reservierte, eingelöste und stornierte Tickets, Auslastung und angezeigte Einnahmen, pro Veranstaltung und pro Verein.", "statReserved": "Reservierte Tickets (Plätze)", "statEntered": "Eingelöst (Plätze)", "statCancelled": "Storniert (Plätze)", "statFill": "Auslastung", "statRevenue": "Angezeigte Einnahmen", "statRevenueNote": "Angezeigte Einnahmen: Gesamtpreis der reservierten und eingelösten Tickets, nach Promo-Codes. Auf dieser Seite wird nichts abgebucht, solange Stripe nicht angeschlossen ist.", "statByEvent": "Pro Veranstaltung", "statByAssoc": "Pro Verein", "statWaitlist": "Auf der Warteliste", "assocCol": "Verein", "exportCsv": "Teilnehmer exportieren (CSV)", "promoT": "Promo-Codes", "promoCode": "Promo-Code", "promoApply": "Anwenden", "promoApplied": "Promo-Code angewendet", "promoInvalid": "Dieser Promo-Code ist für diese Veranstaltung nicht gültig.", "promoExpired": "Dieser Promo-Code ist nicht mehr gültig (Gültigkeitsdaten).", "promoExhausted": "Dieser Promo-Code hat sein Nutzungslimit erreicht.", "promoType": "Rabattart", "promoPercent": "Prozent (%)", "promoAmount": "Betrag (€)", "promoValue": "Wert", "promoLimit": "Nutzungslimit", "promoLimitHint": "0 = unbegrenzt. Lassen Sie den Code leer, um keinen Code zu erstellen.", "promoFrom": "Gültig ab", "promoTo": "Gültig bis", "promoActive": "Aktiv", "promoUses": "Nutzung(en)", "addPromo": "Promo-Code hinzufügen", "promoUnit": "Preis mit Promo-Code", "promoTotal": "Gesamt mit Promo-Code", "totalPrice": "Gesamt", "pricePaid": "Ticketpreis", "waitlistT": "Warteliste", "waitlistJoin": "Auf die Warteliste", "waitlistJoined": "Sie stehen auf der Warteliste. Sobald ein Platz frei wird, werden Sie sofort in Ihrem Konto benachrichtigt; die E-Mail wird aus dem Bereich des veranstaltenden Vereins gesendet (automatisch beim Öffnen), falls Sie eine Adresse angegeben haben.", "waitlistPosition": "Ihre Position", "waitlistLeave": "Warteliste verlassen", "waitlistLeft": "Sie haben die Warteliste verlassen.", "waitlistNotified": "Ein Platz ist für Sie frei geworden: Reservieren Sie schnell, er wird nicht blockiert.", "waitlistMine": "Meine Warteliste", "waitlistNone": "Sie stehen auf keiner Warteliste.", "waitlistEmail": "E-Mail für die Benachrichtigung (optional)", "waitlistNote": "Kategorie ausverkauft: Tragen Sie sich in die Warteliste ein. Sobald ein Platz frei wird, werden Sie sofort in Ihrem Konto benachrichtigt; die E-Mail wird aus dem Bereich des veranstaltenden Vereins gesendet (automatisch beim Öffnen).", "waitlistSendEmail": "E-Mail „Platz frei“ senden", "waitlistEmailSent": "E-Mail „Platz frei“ gesendet.", "waitlistWaiting": "Wartend", "waitlistNotifiedShort": "Platz frei — jetzt reservieren", "transferT": "Dieses Ticket übertragen", "transferEmail": "E-Mail des Empfängers (optional, um den Code zu senden)", "transferCreate": "Übertragungscode erzeugen", "transferCode": "Übertragungscode", "transferCodeHint": "Geben Sie diesen Code an den Empfänger weiter: Er gibt ihn unter „Meine Tickets“ ein, um das Ticket zu erhalten. Ihr Ticket ist während der Übertragung an der Einlasskontrolle gesperrt; nach Annahme wird es ungültig und durch ein neues Ticket beim Empfänger ersetzt.", "transferCancel": "Übertragung abbrechen", "transferCancelled": "Übertragung abgebrochen: Ihr Ticket ist wieder gültig.", "transferReceive": "Übertragenes Ticket erhalten", "transferReceiveBtn": "Ticket erhalten", "transferReceived": "Ticket erhalten: Es ist jetzt in Ihren Tickets, mit neuer Nummer. Das alte Ticket ist ungültig.", "transferInvalid": "Dieser Übertragungscode ist unbekannt, abgebrochen oder bereits verwendet.", "transferOwn": "Sie können Ihr eigenes Ticket nicht erhalten.", "transferred": "Übertragen", "transferInProgress": "Übertragung läuft", "entryTransferred": "Ticket abgelehnt: Dieses Ticket wurde übertragen oder eine Übertragung läuft.", "scanBtn": "QR-Code mit der Kamera scannen", "scanStop": "Kamera stoppen", "scanHint": "Richten Sie die Kamera auf den QR-Code des Tickets: Die Nummer wird automatisch gelesen und der Einlass bestätigt. Manuelle Eingabe bleibt unten möglich.", "scanNoCamera": "Kamera auf diesem Gerät oder Browser nicht verfügbar: Geben Sie die Nummer manuell ein.", "scanDenied": "Kamerazugriff verweigert: Erlauben Sie die Kamera oder geben Sie die Nummer manuell ein."});
+Object.assign(T.fr,{"tabCompta": "Comptabilité", "comptaT": "Comptabilité par événement", "comptaLead": "Recettes affichées, remboursements manuels suivis, avoirs et net théorique, par événement.", "comptaNote": "Sans Stripe, aucun encaissement n'est réalisé ni simulé sur ce site : les montants sont les prix affichés des billets. Les remboursements sont effectués hors du site par l'association (virement, espèces, chèque) et seulement suivis ici. Stripe reste en attente d'activation par l'association.", "grossRevenue": "Recettes affichées", "refundsPending": "Remboursements à effectuer", "refundsDone": "Remboursements effectués", "creditsActive": "Avoirs actifs (solde)", "creditsUsed": "Avoirs utilisés", "netRevenue": "Net théorique", "avgBasket": "Panier moyen affiché", "entryRate": "Taux d'entrée", "cancelRate": "Taux d'annulation", "byCategory": "Par catégorie de tarif", "salesByDay": "Réservations par jour", "exportCompta": "Exporter la comptabilité (CSV)", "exportRefunds": "Exporter les remboursements (CSV)", "exportCredits": "Exporter les avoirs (CSV)", "exportStats": "Exporter les statistiques (CSV)", "allEvents": "Tous les événements", "refundT": "Remboursements manuels", "refundManualNote": "Enregistrez ici un remboursement effectué ou à effectuer hors du site. Aucun argent ne transite par la billetterie tant que Stripe n'est pas branché.", "refundCreate": "Enregistrer le remboursement", "refundBillet": "Billet concerné", "refundAmount": "Montant", "refundMethod": "Moyen (hors du site)", "refundMethodTransfer": "Virement", "refundMethodCash": "Espèces", "refundMethodCheque": "Chèque", "refundMethodOther": "Autre", "refundStatus": "Statut", "refundTodo": "À effectuer", "refundDoneStatus": "Effectué", "refundCancelledStatus": "Annulé", "refundRef": "Référence (virement, chèque…)", "refundNote": "Note", "refundMarkDone": "Marquer effectué", "refundCancel": "Annuler le suivi", "refundNone": "Aucun remboursement suivi pour le moment.", "refundSaved": "Remboursement enregistré", "creditT": "Avoirs", "creditLead": "Créez un avoir avec un code : la personne l'utilisera lors d'une prochaine réservation. Le solde restant est conservé si l'avoir n'est pas entièrement utilisé.", "creditCreate": "Créer l'avoir", "creditCode": "Code avoir", "creditAmount": "Montant de l'avoir", "creditBalance": "Solde restant", "creditExpiry": "Date d'expiration (optionnel)", "creditBeneficiary": "Bénéficiaire (billet, optionnel)", "creditBeneficiaryName": "Nom du bénéficiaire (optionnel)", "creditStatusActive": "Actif", "creditStatusUsed": "Utilisé", "creditStatusCancelled": "Annulé", "creditNone": "Aucun avoir pour le moment.", "creditSaved": "Avoir créé", "creditCancelBtn": "Annuler l'avoir", "creditApply": "Appliquer", "creditApplied": "Avoir appliqué", "creditInvalid": "Ce code avoir est inconnu ou annulé.", "creditExpired": "Cet avoir est expiré.", "creditExhausted": "Cet avoir n'a plus de solde.", "creditWrongOrg": "Cet avoir ne vaut pas pour cet événement ou cette association.", "cancelEvent": "Annuler l'événement", "cancelEventT": "Annuler l'événement", "cancelEventLead": "Tous les billets réservés seront annulés. Billets réservés concernés :", "cancelReason": "Motif de l'annulation (visible par les participants)", "cancelNotify": "Prévenir les participants (notification dans leur compte, e-mail si adresse de notification connue)", "cancelCreateRefunds": "Créer un suivi de remboursement manuel pour chaque billet payant", "cancelEventConfirm": "Confirmer l'annulation de l'événement", "cancelEventDone": "Événement annulé", "eventCancelled": "Événement annulé", "notificationsT": "Notifications", "notifRead": "Lue", "markRead": "Marquer comme lue", "gaugeT": "Jauge", "gaugeLive": "mise à jour en temps réel à", "placesSold": "Places réservées", "saleNotStarted": "Vente pas encore ouverte pour ce tarif", "saleEnded": "Vente terminée pour ce tarif", "tarifCondition": "Condition du tarif (optionnel, ex. : étudiants, adhérents)", "tarifFrom": "Vente à partir du (optionnel)", "tarifTo": "Vente jusqu'au (optionnel)", "crossedPrice": "Prix barré (optionnel)", "offlineT": "Contrôle d'entrée hors ligne", "offlineLead": "Téléchargez la liste des billets avant l'événement : le contrôle (scan QR ou numéro) fonctionne ensuite sans connexion, et les entrées sont synchronisées au retour du réseau.", "offlineDownload": "Télécharger la liste pour hors ligne", "offlineCached": "Liste hors ligne", "offlinePending": "Entrées en attente de synchronisation", "offlineSync": "Synchroniser maintenant", "offlineSynced": "Entrées synchronisées", "offlineQueued": "Entrée validée hors ligne, en attente de synchronisation :", "offlineUnknown": "Billet inconnu dans la liste hors ligne téléchargée", "offlineNoCache": "Aucune liste hors ligne téléchargée sur cet appareil : téléchargez-la quand vous avez du réseau.", "offlineConflicts": "conflit(s) (déjà entré ou annulé entre-temps)", "onlineNow": "En ligne", "offlineNow": "Hors ligne", "waitlistAuto": "Liste d'attente automatique : dès qu'une place se libère, la première personne en attente est prévenue immédiatement dans son compte et par e-mail si elle a laissé une adresse.", "waitlistRelaunch": "Relancer la liste d'attente", "statsAdvanced": "Statistiques avancées", "promoUsesStat": "Utilisations de codes promo", "waitlistConversion": "Conversion liste d'attente"});
+Object.assign(T.en,{"tabCompta": "Accounting", "comptaT": "Accounting by event", "comptaLead": "Displayed revenue, tracked manual refunds, credit notes and theoretical net, by event.", "comptaNote": "Without Stripe, no payment is taken or simulated on this site: amounts are the displayed ticket prices. Refunds are made outside the site by the association (bank transfer, cash, cheque) and only tracked here. Stripe is still awaiting activation by the association.", "grossRevenue": "Displayed revenue", "refundsPending": "Refunds to make", "refundsDone": "Refunds made", "creditsActive": "Active credit notes (balance)", "creditsUsed": "Credit notes used", "netRevenue": "Theoretical net", "avgBasket": "Average displayed basket", "entryRate": "Check-in rate", "cancelRate": "Cancellation rate", "byCategory": "By ticket category", "salesByDay": "Bookings by day", "exportCompta": "Export accounting (CSV)", "exportRefunds": "Export refunds (CSV)", "exportCredits": "Export credit notes (CSV)", "exportStats": "Export statistics (CSV)", "allEvents": "All events", "refundT": "Manual refunds", "refundManualNote": "Record here a refund made, or to be made, outside the site. No money passes through the ticketing site until Stripe is connected.", "refundCreate": "Record the refund", "refundBillet": "Ticket concerned", "refundAmount": "Amount", "refundMethod": "Method (outside the site)", "refundMethodTransfer": "Bank transfer", "refundMethodCash": "Cash", "refundMethodCheque": "Cheque", "refundMethodOther": "Other", "refundStatus": "Status", "refundTodo": "To make", "refundDoneStatus": "Made", "refundCancelledStatus": "Cancelled", "refundRef": "Reference (transfer, cheque…)", "refundNote": "Note", "refundMarkDone": "Mark as made", "refundCancel": "Cancel tracking", "refundNone": "No tracked refund yet.", "refundSaved": "Refund recorded", "creditT": "Credit notes", "creditLead": "Create a credit note with a code: the person will use it on a future booking. Any remaining balance is kept if it is not fully used.", "creditCreate": "Create the credit note", "creditCode": "Credit note code", "creditAmount": "Credit note amount", "creditBalance": "Remaining balance", "creditExpiry": "Expiry date (optional)", "creditBeneficiary": "Beneficiary (ticket, optional)", "creditBeneficiaryName": "Beneficiary name (optional)", "creditStatusActive": "Active", "creditStatusUsed": "Used", "creditStatusCancelled": "Cancelled", "creditNone": "No credit note yet.", "creditSaved": "Credit note created", "creditCancelBtn": "Cancel the credit note", "creditApply": "Apply", "creditApplied": "Credit note applied", "creditInvalid": "This credit note code is unknown or cancelled.", "creditExpired": "This credit note has expired.", "creditExhausted": "This credit note has no balance left.", "creditWrongOrg": "This credit note is not valid for this event or association.", "cancelEvent": "Cancel the event", "cancelEventT": "Cancel the event", "cancelEventLead": "All booked tickets will be cancelled. Booked tickets concerned:", "cancelReason": "Reason for cancellation (visible to participants)", "cancelNotify": "Notify participants (notification in their account, email if a notification address is known)", "cancelCreateRefunds": "Create manual refund tracking for each paid ticket", "cancelEventConfirm": "Confirm event cancellation", "cancelEventDone": "Event cancelled", "eventCancelled": "Event cancelled", "notificationsT": "Notifications", "notifRead": "Read", "markRead": "Mark as read", "gaugeT": "Occupancy gauge", "gaugeLive": "updated in real time at", "placesSold": "Booked seats", "saleNotStarted": "Sales not yet open for this fare", "saleEnded": "Sales ended for this fare", "tarifCondition": "Fare condition (optional, e.g. students, members)", "tarifFrom": "On sale from (optional)", "tarifTo": "On sale until (optional)", "crossedPrice": "Crossed-out price (optional)", "offlineT": "Offline entry control", "offlineLead": "Download the ticket list before the event: entry control (QR scan or number) then works without a connection, and check-ins are synchronised when the network returns.", "offlineDownload": "Download the offline list", "offlineCached": "Offline list", "offlinePending": "Check-ins awaiting synchronisation", "offlineSync": "Synchronise now", "offlineSynced": "Check-ins synchronised", "offlineQueued": "Entry validated offline, awaiting synchronisation:", "offlineUnknown": "Ticket unknown in the downloaded offline list", "offlineNoCache": "No offline list downloaded on this device: download it while you have network access.", "offlineConflicts": "conflict(s) (already checked in or cancelled meanwhile)", "onlineNow": "Online", "offlineNow": "Offline", "waitlistAuto": "Automatic waiting list: as soon as a seat frees up, the first person waiting is notified immediately in their account and by email if they left an address.", "waitlistRelaunch": "Relaunch the waiting list", "statsAdvanced": "Advanced statistics", "promoUsesStat": "Promo code uses", "waitlistConversion": "Waiting list conversion"});
+Object.assign(T.es,{"tabCompta": "Contabilidad", "comptaT": "Contabilidad por evento", "comptaLead": "Ingresos mostrados, reembolsos manuales seguidos, vales y neto teórico, por evento.", "comptaNote": "Sin Stripe, no se realiza ni se simula ningún cobro en este sitio: los importes son los precios mostrados de las entradas. Los reembolsos los realiza la asociación fuera del sitio (transferencia, efectivo, cheque) y solo se siguen aquí. Stripe sigue pendiente de activación por la asociación.", "grossRevenue": "Ingresos mostrados", "refundsPending": "Reembolsos por realizar", "refundsDone": "Reembolsos realizados", "creditsActive": "Vales activos (saldo)", "creditsUsed": "Vales utilizados", "netRevenue": "Neto teórico", "avgBasket": "Cesta media mostrada", "entryRate": "Tasa de entrada", "cancelRate": "Tasa de cancelación", "byCategory": "Por categoría de tarifa", "salesByDay": "Reservas por día", "exportCompta": "Exportar la contabilidad (CSV)", "exportRefunds": "Exportar los reembolsos (CSV)", "exportCredits": "Exportar los vales (CSV)", "exportStats": "Exportar las estadísticas (CSV)", "allEvents": "Todos los eventos", "refundT": "Reembolsos manuales", "refundManualNote": "Registre aquí un reembolso realizado o por realizar fuera del sitio. Ningún dinero pasa por la taquilla mientras Stripe no esté conectado.", "refundCreate": "Registrar el reembolso", "refundBillet": "Entrada afectada", "refundAmount": "Importe", "refundMethod": "Medio (fuera del sitio)", "refundMethodTransfer": "Transferencia", "refundMethodCash": "Efectivo", "refundMethodCheque": "Cheque", "refundMethodOther": "Otro", "refundStatus": "Estado", "refundTodo": "Por realizar", "refundDoneStatus": "Realizado", "refundCancelledStatus": "Cancelado", "refundRef": "Referencia (transferencia, cheque…)", "refundNote": "Nota", "refundMarkDone": "Marcar como realizado", "refundCancel": "Cancelar el seguimiento", "refundNone": "Aún no hay reembolsos seguidos.", "refundSaved": "Reembolso registrado", "creditT": "Vales", "creditLead": "Cree un vale con un código: la persona lo usará en una próxima reserva. El saldo restante se conserva si no se usa por completo.", "creditCreate": "Crear el vale", "creditCode": "Código del vale", "creditAmount": "Importe del vale", "creditBalance": "Saldo restante", "creditExpiry": "Fecha de caducidad (opcional)", "creditBeneficiary": "Beneficiario (entrada, opcional)", "creditBeneficiaryName": "Nombre del beneficiario (opcional)", "creditStatusActive": "Activo", "creditStatusUsed": "Utilizado", "creditStatusCancelled": "Cancelado", "creditNone": "Aún no hay vales.", "creditSaved": "Vale creado", "creditCancelBtn": "Cancelar el vale", "creditApply": "Aplicar", "creditApplied": "Vale aplicado", "creditInvalid": "Este código de vale es desconocido o está cancelado.", "creditExpired": "Este vale ha caducado.", "creditExhausted": "Este vale ya no tiene saldo.", "creditWrongOrg": "Este vale no es válido para este evento o esta asociación.", "cancelEvent": "Cancelar el evento", "cancelEventT": "Cancelar el evento", "cancelEventLead": "Todas las entradas reservadas se cancelarán. Entradas reservadas afectadas:", "cancelReason": "Motivo de la cancelación (visible para los participantes)", "cancelNotify": "Avisar a los participantes (notificación en su cuenta, correo si se conoce una dirección de aviso)", "cancelCreateRefunds": "Crear un seguimiento de reembolso manual para cada entrada de pago", "cancelEventConfirm": "Confirmar la cancelación del evento", "cancelEventDone": "Evento cancelado", "eventCancelled": "Evento cancelado", "notificationsT": "Notificaciones", "notifRead": "Leída", "markRead": "Marcar como leída", "gaugeT": "Aforo", "gaugeLive": "actualizado en tiempo real a las", "placesSold": "Plazas reservadas", "saleNotStarted": "Venta aún no abierta para esta tarifa", "saleEnded": "Venta terminada para esta tarifa", "tarifCondition": "Condición de la tarifa (opcional, ej.: estudiantes, socios)", "tarifFrom": "Venta desde (opcional)", "tarifTo": "Venta hasta (opcional)", "crossedPrice": "Precio tachado (opcional)", "offlineT": "Control de entrada sin conexión", "offlineLead": "Descargue la lista de entradas antes del evento: el control (escaneo QR o número) funcionará sin conexión y las entradas se sincronizarán cuando vuelva la red.", "offlineDownload": "Descargar la lista sin conexión", "offlineCached": "Lista sin conexión", "offlinePending": "Entradas en espera de sincronización", "offlineSync": "Sincronizar ahora", "offlineSynced": "Entradas sincronizadas", "offlineQueued": "Entrada validada sin conexión, en espera de sincronización:", "offlineUnknown": "Entrada desconocida en la lista sin conexión descargada", "offlineNoCache": "No hay lista sin conexión descargada en este dispositivo: descárguela cuando tenga red.", "offlineConflicts": "conflicto(s) (ya utilizada o cancelada entretanto)", "onlineNow": "En línea", "offlineNow": "Sin conexión", "waitlistAuto": "Lista de espera automática: en cuanto se libere una plaza, la primera persona en espera recibe un aviso inmediato en su cuenta y por correo si dejó una dirección.", "waitlistRelaunch": "Relanzar la lista de espera", "statsAdvanced": "Estadísticas avanzadas", "promoUsesStat": "Usos de códigos promocionales", "waitlistConversion": "Conversión de la lista de espera"});
+Object.assign(T.de,{"tabCompta": "Buchhaltung", "comptaT": "Buchhaltung pro Veranstaltung", "comptaLead": "Angezeigte Einnahmen, verfolgte manuelle Erstattungen, Gutscheine und theoretisches Netto, pro Veranstaltung.", "comptaNote": "Ohne Stripe wird auf dieser Seite keine Zahlung vorgenommen oder simuliert: Die Beträge sind die angezeigten Ticketpreise. Erstattungen erfolgen außerhalb der Seite durch den Verein (Überweisung, Bargeld, Scheck) und werden hier nur verfolgt. Stripe wartet weiterhin auf die Aktivierung durch den Verein.", "grossRevenue": "Angezeigte Einnahmen", "refundsPending": "Zu leistende Erstattungen", "refundsDone": "Geleistete Erstattungen", "creditsActive": "Aktive Gutscheine (Guthaben)", "creditsUsed": "Genutzte Gutscheine", "netRevenue": "Theoretisches Netto", "avgBasket": "Durchschnittlicher angezeigter Warenkorb", "entryRate": "Einlassquote", "cancelRate": "Stornoquote", "byCategory": "Pro Tarifkategorie", "salesByDay": "Reservierungen pro Tag", "exportCompta": "Buchhaltung exportieren (CSV)", "exportRefunds": "Erstattungen exportieren (CSV)", "exportCredits": "Gutscheine exportieren (CSV)", "exportStats": "Statistiken exportieren (CSV)", "allEvents": "Alle Veranstaltungen", "refundT": "Manuelle Erstattungen", "refundManualNote": "Erfassen Sie hier eine außerhalb der Seite geleistete oder zu leistende Erstattung. Solange Stripe nicht angeschlossen ist, fließt kein Geld über die Ticketseite.", "refundCreate": "Erstattung erfassen", "refundBillet": "Betroffenes Ticket", "refundAmount": "Betrag", "refundMethod": "Methode (außerhalb der Seite)", "refundMethodTransfer": "Überweisung", "refundMethodCash": "Bargeld", "refundMethodCheque": "Scheck", "refundMethodOther": "Sonstige", "refundStatus": "Status", "refundTodo": "Zu leisten", "refundDoneStatus": "Geleistet", "refundCancelledStatus": "Storniert", "refundRef": "Referenz (Überweisung, Scheck…)", "refundNote": "Notiz", "refundMarkDone": "Als geleistet markieren", "refundCancel": "Verfolgung stornieren", "refundNone": "Noch keine verfolgte Erstattung.", "refundSaved": "Erstattung erfasst", "creditT": "Gutscheine", "creditLead": "Erstellen Sie einen Gutschein mit Code: Die Person nutzt ihn bei einer nächsten Reservierung. Restguthaben bleibt erhalten, wenn er nicht vollständig genutzt wird.", "creditCreate": "Gutschein erstellen", "creditCode": "Gutscheincode", "creditAmount": "Gutscheinbetrag", "creditBalance": "Restguthaben", "creditExpiry": "Ablaufdatum (optional)", "creditBeneficiary": "Begünstigter (Ticket, optional)", "creditBeneficiaryName": "Name des Begünstigten (optional)", "creditStatusActive": "Aktiv", "creditStatusUsed": "Genutzt", "creditStatusCancelled": "Storniert", "creditNone": "Noch keine Gutscheine.", "creditSaved": "Gutschein erstellt", "creditCancelBtn": "Gutschein stornieren", "creditApply": "Anwenden", "creditApplied": "Gutschein angewendet", "creditInvalid": "Dieser Gutscheincode ist unbekannt oder storniert.", "creditExpired": "Dieser Gutschein ist abgelaufen.", "creditExhausted": "Dieser Gutschein hat kein Guthaben mehr.", "creditWrongOrg": "Dieser Gutschein gilt nicht für diese Veranstaltung oder diesen Verein.", "cancelEvent": "Veranstaltung absagen", "cancelEventT": "Veranstaltung absagen", "cancelEventLead": "Alle reservierten Tickets werden storniert. Betroffene reservierte Tickets:", "cancelReason": "Grund der Absage (für Teilnehmer sichtbar)", "cancelNotify": "Teilnehmer benachrichtigen (Benachrichtigung im Konto, E-Mail falls eine Benachrichtigungsadresse bekannt ist)", "cancelCreateRefunds": "Manuelle Erstattungsverfolgung für jedes kostenpflichtige Ticket erstellen", "cancelEventConfirm": "Absage der Veranstaltung bestätigen", "cancelEventDone": "Veranstaltung abgesagt", "eventCancelled": "Veranstaltung abgesagt", "notificationsT": "Benachrichtigungen", "notifRead": "Gelesen", "markRead": "Als gelesen markieren", "gaugeT": "Auslastung", "gaugeLive": "in Echtzeit aktualisiert um", "placesSold": "Reservierte Plätze", "saleNotStarted": "Verkauf für diesen Tarif noch nicht geöffnet", "saleEnded": "Verkauf für diesen Tarif beendet", "tarifCondition": "Tarifbedingung (optional, z. B. Studierende, Mitglieder)", "tarifFrom": "Verkauf ab (optional)", "tarifTo": "Verkauf bis (optional)", "crossedPrice": "Durchgestrichener Preis (optional)", "offlineT": "Einlasskontrolle offline", "offlineLead": "Laden Sie die Ticketliste vor der Veranstaltung herunter: Die Kontrolle (QR-Scan oder Nummer) funktioniert dann ohne Verbindung, und Einlässe werden bei Netzrückkehr synchronisiert.", "offlineDownload": "Offline-Liste herunterladen", "offlineCached": "Offline-Liste", "offlinePending": "Einlässe warten auf Synchronisierung", "offlineSync": "Jetzt synchronisieren", "offlineSynced": "Einlässe synchronisiert", "offlineQueued": "Einlass offline bestätigt, wartet auf Synchronisierung:", "offlineUnknown": "Ticket in der heruntergeladenen Offline-Liste unbekannt", "offlineNoCache": "Keine Offline-Liste auf diesem Gerät heruntergeladen: Laden Sie sie herunter, wenn Sie Netz haben.", "offlineConflicts": "Konflikt(e) (zwischenzeitlich eingelöst oder storniert)", "onlineNow": "Online", "offlineNow": "Offline", "waitlistAuto": "Automatische Warteliste: Sobald ein Platz frei wird, wird die erste wartende Person sofort in ihrem Konto und per E-Mail benachrichtigt, falls sie eine Adresse hinterlassen hat.", "waitlistRelaunch": "Warteliste erneut auslösen", "statsAdvanced": "Erweiterte Statistiken", "promoUsesStat": "Promo-Code-Nutzungen", "waitlistConversion": "Wartelisten-Konversion"});
 var lang="fr";
 function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
 function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
@@ -670,7 +756,7 @@ function withExamplePlans(list){
 }
 
 /* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
-var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[],emailConfig:null,emailConfigLoaded:false,notifEmail:"",promos:[],promoApplied:{},waitlist:[],waitlistQueue:[],waitlistOrg:[],waitlistPositions:{},transfers:[],scanActive:false};
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[],emailConfig:null,emailConfigLoaded:false,notifEmail:"",promos:[],promoApplied:{},waitlist:[],waitlistQueue:[],waitlistOrg:[],waitlistPositions:{},transfers:[],scanActive:false,refunds:[],credits:[],notifications:[],comptaEvent:"",cancelEventId:null,gaugeUpdatedAt:null,offlineQueue:[],creditApplied:{}};
 var db=null,auth=null;
 function serviceReady(){return FIREBASE_READY||state.sim;}
 function isAdmin(u){return !!(u&&u.admin);}
@@ -719,7 +805,7 @@ function bannerHtml(){
   if(state.sim)return '<div class="banner info"><p><strong>Simulation.</strong> '+esc(t("simOn"))+'</p><button type="button" class="btn ghost small" onclick="toggleSim(false)">'+esc(t("disableSim"))+'</button></div>';
   return '<div class="banner warn"><p>'+esc(t("unavailable"))+'</p><button type="button" class="btn gold small" onclick="toggleSim(true)">'+esc(t("enableSim"))+'</button></div>';
 }
-function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];state.emailConfig=null;state.emailConfigLoaded=false;state.notifEmail="";state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];}render();}
+function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];state.emailConfig=null;state.emailConfigLoaded=false;state.notifEmail="";state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];state.refunds=[];state.credits=[];state.notifications=[];state.creditApplied={};}render();}
 function msgHtml(){return state.msg?'<p class="msg '+state.msg.type+'" role="status">'+esc(state.msg.text)+'</p>':"";}
 
 /* ---------- Pages ---------- */
@@ -733,8 +819,9 @@ function eventCard(ev){
   +'<p>'+esc(loc(ev.description))+'</p>'
   +'<ul class="cats">'+ev.categories.map(function(c){
       return '<li><span>'+esc(loc(c.nom))+'</span><strong>'+esc(fmtPrice(c.prix))+'</strong></li>';}).join("")+'</ul>'
-  +'<div class="meta"><span class="badge '+(closed||!serviceReady()?"closed":(left===0?"closed":"open"))+'">'+esc(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):(left===0?t("full"):t("open"))))+'</span>'
+  +'<div class="meta"><span class="badge '+(closed||!serviceReady()?"closed":(left===0?"closed":"open"))+'">'+esc(ev.statut==="annulé"?t("eventCancelled"):(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):(left===0?t("full"):t("open")))))+'</span>'
   +'<span>'+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</span></div>'
+  +gaugeHtml(ev)
   +'<button type="button" class="btn" onclick="go(\'event\',\''+ev.id+'\')">'+esc(serviceReady()?t("details"):t("viewExample"))+'</button></article>';
 }
 function homeHtml(){
@@ -762,7 +849,10 @@ function eventHtml(){
     var left=Number(c.placesRestantes||0);
     var action="";
     if(!isPublished(ev))action='<button type="button" class="btn" disabled>'+esc(t("validationPending"))+'</button>';
+    else if(ev.statut==="annulé")action='<button type="button" class="btn" disabled>'+esc(t("eventCancelled"))+'</button>';
     else if(closed)action='<button type="button" class="btn" disabled>'+esc(t("closed"))+'</button>';
+    else if(catSaleState(c)==="notyet")action='<button type="button" class="btn" disabled>'+esc(t("saleNotStarted"))+'</button>';
+    else if(catSaleState(c)==="ended")action='<button type="button" class="btn" disabled>'+esc(t("saleEnded"))+'</button>'+waitlistCatHtml(ev,c);
     else if(left<=0)action='<button type="button" class="btn" disabled>'+esc(t("full"))+'</button>'+waitlistCatHtml(ev,c);
     else if(!serviceReady())action='<button type="button" class="btn" disabled>'+esc(t("reserve"))+'</button>';
     else if(!state.user)action='<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
@@ -777,11 +867,19 @@ function eventHtml(){
           :'<p class="hint">'+esc(t("noSeatChosen"))+'</p>')
           +'<input type="hidden" name="qte" value="'+Math.max(1,mySeats.length)+'">'
         :'<label>'+esc(t("quantity"))+'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="'+(state._reserveQtyCat===c.id?Math.min(state._reserveQty||1,Math.min(10,left)):1)+'" required oninput="promoQtyChanged(this,\''+ev.id+'\',\''+c.id+'\')"></label>')
-      +promoFormHtml(ev,c,mySeats)
+      +promoFormHtml(ev,c,mySeats)+creditFormHtml(ev,c)
       +'<button type="submit" class="btn gold">'+esc(t("reserve"))+(numbered&&mySeats.length?" ("+mySeats.length+")":"")+'</button></form>';
     }
     return '<div class="panel catpanel'+(state.selectedCat===c.id?" selectedcat":"")+'" id="cat-'+esc(c.id)+'"><h3>'+esc(loc(c.nom))+'</h3>'
-      +'<p><strong>'+esc(t("price"))+' : '+esc(fmtPrice(c.prix))+'</strong> · '+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</p>'
+      +'<p><strong>'+esc(t("price"))+' : '
+      +(Number(c.prixBarre)>Number(c.prix)?'<span class="crossed">'+esc(fmtPrice(c.prixBarre))+'</span> ':"")
+      +esc(fmtPrice(c.prix))+'</strong> · '+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</p>'
+      +(c.condition?'<p class="hint">'+esc(c.condition)+'</p>':"")
+      +((c.venteDebut||c.venteFin)?'<p class="hint">'
+        +(c.venteDebut?esc(t("tarifFrom"))+' : '+esc(fmtDate(c.venteDebut)):"")
+        +(c.venteDebut&&c.venteFin?" · ":"")
+        +(c.venteFin?esc(t("tarifTo"))+' : '+esc(fmtDate(c.venteFin)):"")+'</p>':"")
+      +catGaugeHtml(c)
       +'<p class="hint">'+esc(stripe?t("payNote"):(paid?t("paidNoStripe"):t("freeNote")))+'</p>'
       +(left>0?waitlistNoteHtml(ev,c):"")+action+'</div>';
   }).join("");
@@ -825,6 +923,9 @@ function eventHtml(){
   +'<span><strong>'+esc(t("place"))+' :</strong> '+esc(loc(ev.lieu))+'</span>'
   +'<span class="badge '+(closed||!serviceReady()?"closed":"open")+'">'+esc(closed?t("closed"):(!FIREBASE_READY?(state.sim?t("simBadge"):t("exampleNotOpen")):t("open")))+'</span></div>'
   +(ev.organisateurNom?'<p><strong>'+esc(t("organizedBy"))+' : '+esc(ev.organisateurNom)+'</strong></p>':"")
+  +(ev.statut==="annulé"?'<p class="msg bad">'+esc(t("eventCancelled"))
+    +(ev.annulationMotif?' — '+esc(ev.annulationMotif):"")+'</p>':"")
+  +gaugeHtml(ev)
   +(!isPublished(ev)?'<p>'+validationBadge(ev)+'</p>':"")
   +'<p class="lead">'+esc(loc(ev.description))+'</p>'
   +(!state.user&&serviceReady()&&!closed?'<p class="msg warn">'+esc(t("needAccount"))+'</p>':"")
@@ -891,7 +992,7 @@ function ticketsHtml(){
   var mine=state.user?state.billets.filter(function(b){return b.userId===state.user.id;}):[];
   var notified=myWaitlistEntries().some(function(w){return w.queueStatut==="notifie";});
   return '<h1 class="page">'+esc(t("myTickets"))+'</h1><p class="lead">'+esc(t("myTicketsLead"))+'</p>'
-  +bannerHtml()+msgHtml()
+  +bannerHtml()+msgHtml()+notificationsHtml()
   +(notified?'<p class="msg ok">'+esc(t("waitlistNotified"))+'</p>':"")
   +(!state.user?'<div class="panel"><p>'+esc(t("needAccount"))+'</p><button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button></div>'
     :(mine.length?mine.map(ticketHtml).join(""):'<div class="panel"><p>'+esc(t("noTickets"))+'</p><button type="button" class="btn" onclick="go(\'home\')">'+esc(t("navHome"))+'</button></div>')
@@ -986,7 +1087,7 @@ function organizerHtml(){
     return head+'<div class="panel"><p>'+esc(t("organizerNeedAssoc"))+'</p>'
     +'<button type="button" class="btn gold" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button></div>';
   }
-  var tabs=[["events",t("myAssocEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["stats",t("tabStats")]];
+  var tabs=[["events",t("myAssocEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["compta",t("tabCompta")],["stats",t("tabStats")]];
   var tabBar='<div class="tabs">'+tabs.map(function(x){
     return '<button type="button" class="'+(state.orgTab===x[0]?"active":"")+'" onclick="stopScan();state.orgTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var status='<div class="panel"><h2>'+esc(displayName(u))+'</h2>'
@@ -996,6 +1097,7 @@ function organizerHtml(){
   var body="";
   if(state.orgTab==="participants")body=participantsHtml(myEvents());
   else if(state.orgTab==="control")body=controlHtml();
+  else if(state.orgTab==="compta")body=comptaHtml(myEvents());
   else if(state.orgTab==="stats")body=statsHtml(myEvents());
   else{
     var mine=myEvents();
@@ -1007,12 +1109,15 @@ function organizerHtml(){
         +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
         +'<button type="button" class="btn ghost small" onclick="go(\'event\',\''+ev.id+'\')">'+esc(t("details"))+'</button>'
         +'<button type="button" class="btn ghost small" onclick="editEvent(\''+ev.id+'\')">'+esc(t("editEvent"))+'</button>'
-        +(ev.statut==="ouvert"
-          ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
-          :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+        +(ev.statut==="annulé"
+          ?'<span class="badge refused">'+esc(t("eventCancelled"))+'</span>'
+          :(ev.statut==="ouvert"
+            ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
+            :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+           +' <button type="button" class="btn danger small" onclick="state.cancelEventId=\''+ev.id+'\';render()">'+esc(t("cancelEvent"))+'</button>')
         +'</span></div>';}).join("")
       :'<p>'+esc(t("noMyEvents"))+'</p>')
-    +'</div>'
+    +'</div>'+cancelEventPanelHtml(mine)
     +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
   }
   return head+status+tabBar+body;
@@ -1026,13 +1131,14 @@ function adminHtml(){
     return head+'<div class="panel"><p>'+esc(t("needAdmin"))+'</p>'
     +(state.sim?'<button type="button" class="btn gold" onclick="demoAdmin()">'+esc(t("demoAdmin"))+'</button>':"")+'</div>';
   }
-  var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["stats",t("tabStats")]];
+  var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["compta",t("tabCompta")],["stats",t("tabStats")]];
   if(isAdmin(u))tabs.push(["plans",t("tabPlans")],["members",t("tabMembers")],["emails",t("tabEmails")]);
   var tabBar='<div class="tabs">'+tabs.map(function(x){
     return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="stopScan();state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var body="";
   if(state.adminTab==="events")body=can(u,"evenements")?adminEventsHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="participants")body=adminParticipantsHtml();
+  else if(state.adminTab==="compta")body=comptaHtml(state.events);
   else if(state.adminTab==="stats")body=statsHtml(state.events);
   else if(state.adminTab==="control")body=can(u,"controle")?adminControlHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="plans"&&isAdmin(u))body=adminPlansHtml();
@@ -1083,6 +1189,11 @@ function emailTexts(type,ctx){
     corps:"Bonjour "+ctx.nom+",\n\nBonne nouvelle : une place s'est libérée pour l'événement pour lequel vous êtes en liste d'attente.\n\nÉvénement : "+ctx.evenement
     +"\nDate : "+ctx.date+"\nLieu : "+ctx.lieu+"\nCatégorie : "+ctx.categorie
     +"\n\nRéservez vite depuis la billetterie : la place n'est pas bloquée et peut être prise par quelqu'un d'autre."+pied};
+  if(type==="evenement_annule")return {sujet:"Événement annulé — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour "+ctx.nom+",\n\nNous vous informons que l'événement suivant est annulé.\n\nÉvénement : "+ctx.evenement
+    +"\nDate : "+ctx.date+"\nLieu : "+ctx.lieu
+    +(ctx.motif?"\nMotif : "+ctx.motif:"")
+    +"\n\nVotre billet est annulé et ne donne plus accès à l'événement. Si votre billet était payant, l'association organisatrice vous contactera pour le remboursement manuel (aucun remboursement automatique n'est effectué par le site, Stripe n'étant pas encore activé)."+pied};
   if(type==="test")return {sujet:"E-mail de test — Billetterie Global Alliance",
     corps:"Bonjour,\n\nCeci est l'e-mail de test de la configuration EmailJS de la billetterie Global Alliance. Si vous le recevez, l'envoi des confirmations de réservation fonctionne."+pied};
   return {sujet:"Billetterie Global Alliance",corps:"Bonjour,\n\nVous avez une nouvelle information sur la billetterie Global Alliance."+pied};
@@ -1173,7 +1284,7 @@ function adminEmailsHtml(){
   var cfg=state.emailConfig||{};
   var exemple={nom:"[Nom du participant]",evenement:"[Événement]",date:"[Date]",lieu:"[Lieu]",
     categorie:"[Catégorie]",quantite:1,zone:"[Zone]",siege:"[Siège]",numero:"GA-XXXXXX",code:"[CODE DE TRANSFERT]",lien:BILLETTERIE_URL};
-  var previews=["confirmation","annulation","rappel","transfert","attente"].map(function(type){
+  var previews=["confirmation","annulation","evenement_annule","rappel","transfert","attente"].map(function(type){
     var txt=emailTexts(type,exemple);
     return '<div class="panel"><h3>'+esc(txt.sujet)+'</h3><p style="white-space:pre-wrap;color:var(--muted)">'+esc(txt.corps)+'</p></div>';
   }).join("");
@@ -1276,11 +1387,14 @@ function adminEventsHtml(){
     +esc(fmtDate(ev.date))+' · '+esc(loc(ev.lieu))+' · '
     +esc(ev.statut==="ouvert"?t("open"):t("closed"))+' · '+totalLeft(ev)+' '+esc(t("seatsLeft"))+'</span></p>'
     +'<span><button type="button" class="btn ghost small" onclick="editEvent(\''+ev.id+'\')">'+esc(t("editEvent"))+'</button> '
-    +(ev.statut==="ouvert"
-      ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
-      :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+    +(ev.statut==="annulé"
+      ?'<span class="badge refused">'+esc(t("eventCancelled"))+'</span>'
+      :(ev.statut==="ouvert"
+        ?'<button type="button" class="btn danger small" onclick="setEventStatus(\''+ev.id+'\',\'fermé\')">'+esc(t("closeEvent"))+'</button>'
+        :'<button type="button" class="btn small" onclick="setEventStatus(\''+ev.id+'\',\'ouvert\')">'+esc(t("reopenEvent"))+'</button>')
+       +' <button type="button" class="btn danger small" onclick="state.cancelEventId=\''+ev.id+'\';render()">'+esc(t("cancelEvent"))+'</button>')
     +'</span></div>';}).join("");
-  return pendingHtml+'<div class="panel"><h2>'+esc(t("tabEvents"))+'</h2>'+list
+  return pendingHtml+'<div class="panel"><h2>'+esc(t("tabEvents"))+'</h2>'+list+cancelEventPanelHtml(state.events)
   +'<button type="button" class="btn gold" onclick="editEvent(null)">'+esc(t("newEvent"))+'</button></div>'
   +'<div class="panel"><p class="hint">'+esc(t("stripeAdminNote"))+'</p></div>'
   +(state.editId!==undefined&&state.editId!==false?eventFormHtml():"");
@@ -1295,7 +1409,13 @@ function catRowHtml(c,i){
   +'<label>'+esc(t("seatsTotal"))+'<input name="catTotal" type="number" min="0" value="'+Number(c.placesTotal||0)+'"></label>'
   +'<label>'+esc(t("seatsRemaining"))+'<input name="catRest" type="number" min="0" value="'+Number(c.placesRestantes||0)+'"></label>'
   +'<label>'+esc(t("stripeLink"))+'<input name="catStripe" type="url" placeholder="https://buy.stripe.com/…" value="'+esc(c.lienStripe||"")+'"></label>'
-  +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-catrow]\').remove()">'+esc(t("removeCat"))+'</button></div>';
+  +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-catrow]\').remove()">'+esc(t("removeCat"))+'</button>'
+  +'<div class="csub">'
+  +'<label>'+esc(t("tarifCondition"))+'<input name="catCondition" value="'+esc(c.condition||"")+'"></label>'
+  +'<label>'+esc(t("crossedPrice"))+' (€)<input name="catPrixBarre" type="number" min="0" step="0.01" value="'+Number(c.prixBarre||0)+'"></label>'
+  +'<label>'+esc(t("tarifFrom"))+'<input name="catVenteDebut" type="datetime-local" value="'+esc(c.venteDebut?String(c.venteDebut).slice(0,16):"")+'"></label>'
+  +'<label>'+esc(t("tarifTo"))+'<input name="catVenteFin" type="datetime-local" value="'+esc(c.venteFin?String(c.venteFin).slice(0,16):"")+'"></label>'
+  +'</div></div>';
 }
 /* ---------- Éditeur de plan de salle ---------- */
 function zoneRowHtml(z,catNames,catIndex){
@@ -1328,7 +1448,11 @@ function collectCats(f){
     prix:Number(r.querySelector("[name=catPrix]").value||0),
     placesTotal:Number(r.querySelector("[name=catTotal]").value||0),
     placesRestantes:Number(r.querySelector("[name=catRest]").value||0),
-    lienStripe:r.querySelector("[name=catStripe]").value.trim()};});
+    lienStripe:r.querySelector("[name=catStripe]").value.trim(),
+    condition:r.querySelector("[name=catCondition]")?r.querySelector("[name=catCondition]").value.trim():"",
+    prixBarre:r.querySelector("[name=catPrixBarre]")?Number(r.querySelector("[name=catPrixBarre]").value||0):0,
+    venteDebut:r.querySelector("[name=catVenteDebut]")?r.querySelector("[name=catVenteDebut]").value:"",
+    venteFin:r.querySelector("[name=catVenteFin]")?r.querySelector("[name=catVenteFin]").value:""};});
 }
 function collectPlan(f,cats,existing){
   var on=f.planActif&&f.planActif.checked;
@@ -1453,7 +1577,8 @@ function eventFormHtml(){
   +'<label>'+esc(t("date"))+'<input name="date" type="datetime-local" required value="'+esc(ev?String(ev.date).slice(0,16):"")+'"></label>'
   +'<label>'+esc(t("place"))+'<input name="lieu" required value="'+esc(ev?loc(ev.lieu):"")+'"></label>'
   +'<label>'+esc(t("statut"))+'<select name="statut"><option value="ouvert"'+(ev&&ev.statut==="ouvert"?" selected":"")+'>'+esc(t("open"))+'</option>'
-  +'<option value="fermé"'+(ev&&ev.statut!=="ouvert"?" selected":"")+'>'+esc(t("closed"))+'</option></select></label>'
+  +'<option value="fermé"'+(ev&&ev.statut==="fermé"?" selected":"")+'>'+esc(t("closed"))+'</option>'
+  +'<option value="annulé"'+(ev&&ev.statut==="annulé"?" selected":"")+'>'+esc(t("eventCancelled"))+'</option></select></label>'
   +(can(state.user,"evenements")?'<label class="check"><input type="checkbox" name="exemple" '+(ev&&ev.exemple?"checked":"")+'> '+esc(t("isExample"))+'</label>':"")
   +(isAssoc(state.user)&&!isAdmin(state.user)?'<p class="msg '+(isTrusted(state.user)?"ok":"warn")+'">'+esc(isTrusted(state.user)?t("trustedNote"):t("pendingNote"))+'</p>':"")
   +'<h3>'+esc(t("categories"))+'</h3><div id="catRows" style="display:grid;gap:12px">'+cats.map(catRowHtml).join("")+'</div>'
@@ -1556,6 +1681,8 @@ function participantsHtml(eventsList){
       +' · '+Number(pr.utilisations||0)+(Number(pr.limite)>0?" / "+Number(pr.limite):"")+' '+esc(t("promoUses"))
       +(pr.actif===false?' · '+esc(t("closed")):"")+'</span></p></div>';}).join("")+'</div>':"")
   +'<div class="panel"><h2>'+esc(t("waitlistT"))+' ('+wl.length+')</h2>'
+  +'<p class="hint">'+esc(t("waitlistAuto"))+'</p>'
+  +(sel?'<button type="button" class="btn ghost small" onclick="relaunchWaitlist(\''+sel+'\')">'+esc(t("waitlistRelaunch"))+'</button><div style="height:12px"></div>':"")
   +(wl.length?wl.map(function(w,i){
       return '<div class="rowline"><p><strong>'+(i+1)+'. '+esc(w.titulaireNom||"—")+'</strong><br><span class="hint">'
       +esc(w.categorie)+' · x'+Number(w.quantite||1)+' · '
@@ -1577,7 +1704,8 @@ function controlHtml(){
   +'<button type="button" class="btn danger small" onclick="stopScan()">'+esc(t("scanStop"))+'</button></div>'
   +'<form onsubmit="return checkEntry(event)" style="margin-top:14px"><label>'+esc(t("enterNumber"))
   +'<input name="numero" required autocomplete="off" placeholder="GA-XXXXXX" style="text-transform:uppercase"></label>'
-  +'<button type="submit" class="btn gold">'+esc(t("check"))+'</button></form></div>';
+  +'<button type="submit" class="btn gold">'+esc(t("check"))+'</button></form></div>'
+  +offlinePanelHtml();
 }
 function adminControlHtml(){return controlHtml();}
 function checkEntry(e){
@@ -1587,6 +1715,7 @@ function checkEntry(e){
 }
 function checkEntryNumber(numero){
   numero=String(numero||"").trim().toUpperCase();
+  if(!navigator.onLine){offlineCheckEntry(numero);return;}
   var apply=function(b){
     stopScan();
     if(b&&isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle")&&b.organisateurId!==state.user.id)
@@ -1611,7 +1740,7 @@ function checkEntryNumber(numero){
     if(snap.empty){apply(null);return;}
     var doc=snap.docs[0],b=Object.assign({id:doc.id},doc.data());
     state.billets.push(b);apply(b);
-  }).catch(function(){stopScan();state.controlMsg={type:"bad",text:t("errGeneric")};render();});
+  }).catch(function(){offlineCheckEntry(numero);});
 }
 function adminMembersHtml(){
   var rows=state.users.map(function(u){
@@ -1812,6 +1941,10 @@ function joinWaitlist(e,eventId,catId){
   e.preventDefault();
   var ev=findEvent(eventId);if(!ev||!state.user)return false;
   var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return false;
+  if(ev.statut!=="ouvert"||catSaleState(cat)!=="open"){
+    state.msg={type:"bad",text:ev.statut==="annulé"?t("eventCancelled")
+      :(catSaleState(cat)==="notyet"?t("saleNotStarted"):t("saleEnded"))};
+    render();return false;}
   if(myQueueEntry(eventId,catId)){state.msg={type:"warn",text:t("waitlistJoined")};render();return false;}
   var id="wl-"+Date.now().toString(36)+Math.floor(Math.random()*9999);
   var email=e.target.emailNotification?e.target.emailNotification.value.trim():"";
@@ -1918,6 +2051,11 @@ function waitlistAccountHtml(){
     +(w.queueStatut==="notifie"?esc(t("waitlistNotifiedShort")):esc(t("waitlistPosition"))+' : '+(pos||"…"))+'</p>';
   }).join("")
   +'<button type="button" class="btn gold" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button></div>';
+}
+function relaunchWaitlist(eventId){
+  var ev=findEvent(eventId);if(!ev)return;
+  checkWaitlistForEvent(ev);
+  state.msg={type:"ok",text:t("waitlistAuto")};render();
 }
 function notifyNextWaitlist(billet,count){
   if(!billet||!billet.evenementId)return Promise.resolve();
@@ -2191,7 +2329,7 @@ function statsHtml(eventsList){
   +(eventsList.length?eventsList.map(function(ev){
       return statCardHtml(loc(ev.titre),(ev.organisateurNom||"Global Alliance")+" · "+fmtDate(ev.date),statsAgg([ev]));}).join("")
     :'<div class="statcard"><p>'+esc(t("noMyEvents"))+'</p></div>')
-  +'</div>';
+  +'</div>'+advancedStatsHtml(eventsList);
 }
 function csvCell(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}
 function exportParticipants(eventId){
@@ -2213,6 +2351,832 @@ function exportParticipants(eventId){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
 }
+
+
+/* ----- Comptabilité manuelle, remboursements, avoirs, annulation
+   d'événement, jauge temps réel, contrôle hors ligne, stats avancées.
+   Sans Stripe : aucun encaissement n'est réalisé ni simulé sur ce site.
+   Les remboursements sont effectués HORS du site (virement, espèces,
+   chèque…) par l'association ; le site ne fait que les suivre.
+   Collections : remboursements, avoirs, notificationsBilletterie. ----- */
+function money2(n){return Math.round(Number(n||0)*100)/100;}
+function downloadCsv(filename,rows){
+  var csv="﻿"+rows.map(function(r){return r.map(csvCell).join(";");}).join("\r\n");
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);a.download=filename;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+}
+function slugFile(s){return String(s||"export").normalize("NFD").replace(/[̀-ͯ]/g,"")
+  .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"export";}
+
+/* ----- Jauge (places vendues / capacité), mise à jour en temps réel ----- */
+function eventGauge(ev){
+  var capacity=ev.categories.reduce(function(s,c){return s+Number(c.placesTotal||0);},0);
+  var left=totalLeft(ev);
+  var sold=Math.max(0,capacity-left);
+  return {capacity:capacity,left:left,sold:sold,
+    fill:capacity?Math.round(sold/capacity*100):0};
+}
+function gaugeHtml(ev){
+  var g=eventGauge(ev);
+  return '<div class="fillbar" role="img" aria-label="'+esc(t("gaugeT"))+' : '+g.fill+'%">'
+  +'<span style="width:'+Math.min(100,g.fill)+'%"></span></div>'
+  +'<p class="hint">'+esc(t("gaugeT"))+' : <strong>'+g.sold+' / '+g.capacity+'</strong> ('
+  +g.fill+' %) · '+g.left+' '+esc(t("seatsLeft"))
+  +(state.gaugeUpdatedAt?' · '+esc(t("gaugeLive"))+' '+esc(new Date(state.gaugeUpdatedAt).toLocaleTimeString()):"")
+  +'</p>';
+}
+function catGaugeHtml(c){
+  var total=Number(c.placesTotal||0),left=Number(c.placesRestantes||0);
+  var sold=Math.max(0,total-left),fill=total?Math.round(sold/total*100):0;
+  return '<div class="fillbar" role="img" aria-label="'+esc(t("gaugeT"))+' : '+fill+'%">'
+  +'<span style="width:'+Math.min(100,fill)+'%"></span></div>'
+  +'<p class="hint">'+esc(t("placesSold"))+' : '+sold+' / '+total+' ('+fill+' %)</p>';
+}
+/* Fenêtre de vente d'un tarif (tarifs multiples : prévente, tarif
+   réduit sous condition, prix barré…). Sans dates = toujours en vente. */
+function catSaleState(c){
+  var now=new Date();
+  if(c.venteDebut&&new Date(c.venteDebut)>now)return "notyet";
+  if(c.venteFin&&new Date(c.venteFin)<now)return "ended";
+  return "open";
+}
+
+/* ----- Notifications dans le compte ----- */
+function createNotification(userId,type,titre,message,evenementId){
+  if(!userId)return Promise.resolve();
+  var data={userId:userId,type:type,titre:titre,message:message,
+    evenementId:evenementId||"",lu:false,creeLe:new Date().toISOString()};
+  if(isRealDb()){
+    return db.collection("notificationsBilletterie").add(data)
+      .then(function(ref){
+        if(state.user&&state.user.id===userId)
+          state.notifications.unshift(Object.assign({id:ref.id},data));
+      }).catch(function(){});
+  }
+  if(state.user&&state.user.id===userId)
+    state.notifications.unshift(Object.assign({id:"notif-"+Date.now().toString(36)},data));
+  return Promise.resolve();
+}
+function notificationsHtml(){
+  var mine=state.notifications.slice()
+    .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?1:-1;});
+  if(!mine.length)return "";
+  var unread=mine.filter(function(n){return !n.lu;}).length;
+  return '<div class="panel"><h2>'+esc(t("notificationsT"))
+  +(unread?' ('+unread+')':"")+'</h2>'
+  +mine.slice(0,10).map(function(n){
+      return '<div class="rowline"><p><strong>'+esc(n.titre)+'</strong><br>'
+      +'<span class="hint">'+esc(n.message)+' · '+esc(fmtDate(n.creeLe))+'</span></p>'
+      +(n.lu?'<span class="badge">'+esc(t("notifRead"))+'</span>'
+        :'<button type="button" class="btn ghost small" onclick="markNotifRead(\''+n.id+'\')">'
+          +esc(t("markRead"))+'</button>')
+      +'</div>';}).join("")
+  +'</div>';
+}
+function markNotifRead(id){
+  var n=state.notifications.filter(function(x){return x.id===id;})[0];
+  if(n)n.lu=true;
+  if(isRealDb())db.collection("notificationsBilletterie").doc(id)
+    .update({lu:true}).catch(function(){});
+  render();
+}
+
+/* ----- Agrégats comptables (montants affichés, jamais encaissés ici) ----- */
+function scopedRefunds(eventsList){
+  var ids={};eventsList.forEach(function(ev){ids[ev.id]=true;});
+  return state.refunds.filter(function(r){return ids[r.evenementId];});
+}
+function scopedCredits(eventsList){
+  var ids={},orgs={};
+  eventsList.forEach(function(ev){ids[ev.id]=true;orgs[ev.proprietaireId||""]=true;});
+  return state.credits.filter(function(c){
+    return (c.evenementId&&ids[c.evenementId])
+      ||(!c.evenementId&&orgs[c.organisateurId||""]);});
+}
+function comptaAgg(eventsList){
+  var agg=statsAgg(eventsList);
+  var refunds=scopedRefunds(eventsList),credits=scopedCredits(eventsList);
+  agg.refundsPending=money2(refunds.filter(function(r){return r.statut==="à effectuer";})
+    .reduce(function(s,r){return s+Number(r.montant||0);},0));
+  agg.refundsDone=money2(refunds.filter(function(r){return r.statut==="effectué";})
+    .reduce(function(s,r){return s+Number(r.montant||0);},0));
+  agg.creditsActive=money2(credits.filter(function(c){return c.statut==="actif";})
+    .reduce(function(s,c){return s+Number(c.soldeRestant!=null?c.soldeRestant:c.montant||0);},0));
+  agg.creditsUsed=money2(credits.reduce(function(s,c){
+    return s+Math.max(0,Number(c.montant||0)-Number(c.soldeRestant!=null?c.soldeRestant:c.montant||0));},0));
+  /* Net théorique : recettes affichées (après promo et avoir utilisé)
+     moins remboursements manuels effectués hors du site. */
+  agg.net=money2(agg.revenue-agg.refundsDone);
+  var billetsCount=0;
+  var ids={};eventsList.forEach(function(ev){ids[ev.id]=true;});
+  state.billets.forEach(function(b){
+    if(ids[b.evenementId]&&(b.statut==="Réservé"||b.statut==="Entré"))billetsCount++;});
+  agg.billetsCount=billetsCount;
+  agg.avgBasket=billetsCount?money2(agg.revenue/billetsCount):0;
+  agg.entryRate=(agg.reserved+agg.entered)
+    ?Math.round(agg.entered/(agg.reserved+agg.entered)*100):0;
+  var totalPlaces=agg.reserved+agg.entered+agg.cancelled;
+  agg.cancelRate=totalPlaces?Math.round(agg.cancelled/totalPlaces*100):0;
+  return agg;
+}
+function comptaCardHtml(title,agg){
+  return '<div class="statcard"><h3>'+esc(title)+'</h3><dl>'
+  +'<dt>'+esc(t("grossRevenue"))+'</dt><dd>'+esc(fmtPrice(agg.revenue))+'</dd>'
+  +'<dt>'+esc(t("refundsPending"))+'</dt><dd>'+esc(fmtPrice(agg.refundsPending))+'</dd>'
+  +'<dt>'+esc(t("refundsDone"))+'</dt><dd>'+esc(fmtPrice(agg.refundsDone))+'</dd>'
+  +'<dt>'+esc(t("creditsActive"))+'</dt><dd>'+esc(fmtPrice(agg.creditsActive))+'</dd>'
+  +'<dt>'+esc(t("creditsUsed"))+'</dt><dd>'+esc(fmtPrice(agg.creditsUsed))+'</dd>'
+  +'<dt>'+esc(t("netRevenue"))+'</dt><dd>'+esc(fmtPrice(agg.net))+'</dd>'
+  +'<dt>'+esc(t("avgBasket"))+'</dt><dd>'+esc(fmtPrice(agg.avgBasket))+'</dd>'
+  +'</dl></div>';
+}
+
+/* ----- Onglet Comptabilité (admin + association organisatrice) ----- */
+function comptaHtml(eventsList){
+  state._comptaScopeIds=eventsList.map(function(ev){return ev.id;});
+  var sel=state.comptaEvent||"";
+  if(sel&&!eventsList.some(function(ev){return ev.id===sel;}))sel="";
+  var scoped=sel?eventsList.filter(function(ev){return ev.id===sel;}):eventsList;
+  var agg=comptaAgg(scoped);
+  var refunds=scopedRefunds(scoped).slice()
+    .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?1:-1;});
+  var credits=scopedCredits(scoped).slice()
+    .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?1:-1;});
+  var billetsScope=state.billets.filter(function(b){
+    return scoped.some(function(ev){return ev.id===b.evenementId;})
+      &&b.statut!=="Transféré"&&b.statut!=="Transfert en cours";});
+  var html='<div class="panel"><h2>'+esc(t("comptaT"))+'</h2>'
+  +'<p class="lead">'+esc(t("comptaLead"))+'</p>'
+  +'<p class="hint">'+esc(t("comptaNote"))+'</p>'
+  +'<label>'+esc(t("chooseEvent"))+'<select onchange="state.comptaEvent=this.value;render()">'
+  +'<option value="">'+esc(t("allEvents"))+'</option>'
+  +eventsList.map(function(ev){
+      return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'
+      +esc(loc(ev.titre))+(ev.exemple?" ("+esc(t("example"))+")":"")+'</option>';}).join("")
+  +'</select></label>'
+  +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">'
+  +'<button type="button" class="btn gold small" onclick="exportCompta()">'+esc(t("exportCompta"))+'</button>'
+  +'<button type="button" class="btn ghost small" onclick="exportRefunds()">'+esc(t("exportRefunds"))+'</button>'
+  +'<button type="button" class="btn ghost small" onclick="exportCredits()">'+esc(t("exportCredits"))+'</button>'
+  +'<button type="button" class="btn ghost small" onclick="exportStats()">'+esc(t("exportStats"))+'</button>'
+  +'</div></div>'
+  +'<div class="statgrid">'+comptaCardHtml(sel?loc(scoped[0].titre):t("allEvents"),agg)+'</div>'
+  +'<div class="panel"><h2>'+esc(t("statByEvent"))+'</h2>'
+  +(scoped.length?scoped.map(function(ev){
+      var a=comptaAgg([ev]),g=eventGauge(ev);
+      return '<div class="rowline"><p><strong>'+esc(loc(ev.titre))+'</strong> '
+      +'<span class="hint">'+esc(fmtDate(ev.date))+' · '+esc(t("gaugeT"))+' '
+      +g.sold+' / '+g.capacity+' ('+g.fill+' %)</span><br>'
+      +'<span class="hint">'+esc(t("grossRevenue"))+' : '+esc(fmtPrice(a.revenue))
+      +' · '+esc(t("refundsDone"))+' : '+esc(fmtPrice(a.refundsDone))
+      +' · '+esc(t("refundsPending"))+' : '+esc(fmtPrice(a.refundsPending))
+      +' · '+esc(t("netRevenue"))+' : <strong>'+esc(fmtPrice(a.net))+'</strong></span></p>'
+      +'<button type="button" class="btn ghost small" onclick="exportParticipants(\''+ev.id+'\')">'
+      +esc(t("exportCsv"))+'</button></div>';}).join("")
+    :'<p>'+esc(t("noMyEvents"))+'</p>')
+  +'</div>';
+  /* Remboursements manuels suivis */
+  html+='<div class="panel"><h2>'+esc(t("refundT"))+'</h2>'
+  +'<p class="hint">'+esc(t("refundManualNote"))+'</p>'
+  +'<form onsubmit="return createRefund(event)">'
+  +'<label>'+esc(t("refundBillet"))+'<select name="billetId" required>'
+  +(billetsScope.length?billetsScope.map(function(b){
+      return '<option value="'+b.id+'">'+esc(b.numero)+' · '+esc(holderName(b.userId,b))
+      +' · '+esc(b.evenementTitre)+' · '+esc(b.categorie)
+      +' · '+esc(fmtPrice(billetRevenue(b)))+' · '+esc(statusLabel(b.statut))+'</option>';}).join("")
+    :'<option value="">'+esc(t("noParticipants"))+'</option>')
+  +'</select></label>'
+  +'<label>'+esc(t("refundAmount"))+' (€)<input name="montant" type="number" min="0" step="0.01" required></label>'
+  +'<label>'+esc(t("refundMethod"))+'<select name="moyen">'
+  +'<option value="virement">'+esc(t("refundMethodTransfer"))+'</option>'
+  +'<option value="especes">'+esc(t("refundMethodCash"))+'</option>'
+  +'<option value="cheque">'+esc(t("refundMethodCheque"))+'</option>'
+  +'<option value="autre">'+esc(t("refundMethodOther"))+'</option></select></label>'
+  +'<label>'+esc(t("refundStatus"))+'<select name="statut">'
+  +'<option value="à effectuer">'+esc(t("refundTodo"))+'</option>'
+  +'<option value="effectué">'+esc(t("refundDoneStatus"))+'</option></select></label>'
+  +'<label>'+esc(t("refundRef"))+'<input name="reference" autocomplete="off"></label>'
+  +'<label>'+esc(t("refundNote"))+'<input name="note" autocomplete="off"></label>'
+  +'<button type="submit" class="btn gold" '+(billetsScope.length?"":"disabled")+'>'
+  +esc(t("refundCreate"))+'</button></form>'
+  +'<div style="height:16px"></div>'
+  +(refunds.length?refunds.map(function(r){
+      return '<div class="rowline"><p><strong>'+esc(fmtPrice(r.montant))+'</strong> · '
+      +esc(r.numero||"")+' · '+esc(r.titulaireNom||"")+'<br><span class="hint">'
+      +esc(r.evenementTitre||"")+' · '+esc(refundMethodLabel(r.moyen))+' · '
+      +esc(refundStatusLabel(r.statut))
+      +(r.reference?' · '+esc(t("refundRef"))+' : '+esc(r.reference):"")
+      +(r.note?' · '+esc(r.note):"")+' · '+esc(fmtDate(r.creeLe))+'</span></p>'
+      +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+      +(r.statut==="à effectuer"
+        ?'<button type="button" class="btn gold small" onclick="setRefundStatus(\''+r.id+'\',\'effectué\')">'
+          +esc(t("refundMarkDone"))+'</button>'
+          +'<button type="button" class="btn danger small" onclick="setRefundStatus(\''+r.id+'\',\'annulé\')">'
+          +esc(t("refundCancel"))+'</button>'
+        :'<span class="badge '+(r.statut==="effectué"?"open":"refused")+'">'
+          +esc(refundStatusLabel(r.statut))+'</span>')
+      +'</span></div>';}).join("")
+    :'<p>'+esc(t("refundNone"))+'</p>')
+  +'</div>';
+  /* Avoirs */
+  html+='<div class="panel"><h2>'+esc(t("creditT"))+'</h2>'
+  +'<p class="hint">'+esc(t("creditLead"))+'</p>'
+  +'<form onsubmit="return createCredit(event)">'
+  +'<label>'+esc(t("creditAmount"))+' (€)<input name="montant" type="number" min="0" step="0.01" required></label>'
+  +'<label>'+esc(t("creditBeneficiary"))+'<select name="billetId">'
+  +'<option value="">—</option>'
+  +billetsScope.map(function(b){
+      return '<option value="'+b.id+'">'+esc(holderName(b.userId,b))+' · '
+      +esc(b.numero)+' · '+esc(b.evenementTitre)+'</option>';}).join("")
+  +'</select></label>'
+  +'<label>'+esc(t("creditBeneficiaryName"))+'<input name="beneficiaireNom" autocomplete="off"></label>'
+  +'<label>'+esc(t("chooseEvent"))+'<select name="evenementId">'
+  +'<option value="">'+esc(t("allEvents"))+'</option>'
+  +eventsList.map(function(ev){
+      return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'
+      +esc(loc(ev.titre))+'</option>';}).join("")
+  +'</select></label>'
+  +'<label>'+esc(t("creditExpiry"))+'<input name="expireLe" type="date"></label>'
+  +'<label>'+esc(t("refundNote"))+'<input name="note" autocomplete="off"></label>'
+  +'<button type="submit" class="btn gold">'+esc(t("creditCreate"))+'</button></form>'
+  +'<div style="height:16px"></div>'
+  +(credits.length?credits.map(function(c){
+      return '<div class="rowline"><p><span class="codebig">'+esc(c.code)+'</span><br>'
+      +'<span class="hint">'+esc(t("creditBalance"))+' : <strong>'
+      +esc(fmtPrice(c.soldeRestant!=null?c.soldeRestant:c.montant))+'</strong> / '
+      +esc(fmtPrice(c.montant))+' · '+esc(creditStatusLabel(c.statut))
+      +(c.beneficiaireNom?' · '+esc(c.beneficiaireNom):"")
+      +(c.evenementTitre?' · '+esc(c.evenementTitre):"")
+      +(c.expireLe?' · '+esc(t("creditExpiry"))+' : '+esc(fmtDate(c.expireLe)):"")
+      +(c.note?' · '+esc(c.note):"")+'</span></p>'
+      +(c.statut==="actif"
+        ?'<button type="button" class="btn danger small" onclick="setCreditStatus(\''+c.id+'\',\'annulé\')">'
+          +esc(t("creditCancelBtn"))+'</button>'
+        :'<span class="badge">'+esc(creditStatusLabel(c.statut))+'</span>')
+      +'</div>';}).join("")
+    :'<p>'+esc(t("creditNone"))+'</p>')
+  +'</div>';
+  return html;
+}
+function refundMethodLabel(m){
+  return m==="virement"?t("refundMethodTransfer")
+    :(m==="especes"?t("refundMethodCash")
+    :(m==="cheque"?t("refundMethodCheque"):t("refundMethodOther")));
+}
+function refundStatusLabel(s){
+  return s==="effectué"?t("refundDoneStatus")
+    :(s==="annulé"?t("refundCancelledStatus"):t("refundTodo"));
+}
+function creditStatusLabel(s){
+  return s==="utilisé"?t("creditStatusUsed")
+    :(s==="annulé"?t("creditStatusCancelled"):t("creditStatusActive"));
+}
+function persistDoc(collection,id,data,localList){
+  var finish=function(){render();};
+  if(isRealDb()){
+    return db.collection(collection).doc(id).set(data).then(finish)
+      .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  }
+  finish();return Promise.resolve();
+}
+function createRefund(e){
+  e.preventDefault();var f=e.target;
+  var b=state.billets.filter(function(x){return x.id===f.billetId.value;})[0];
+  if(!b)return false;
+  var montant=money2(f.montant.value);
+  if(!(montant>0)){state.msg={type:"bad",text:t("errGeneric")};render();return false;}
+  var data={userId:b.userId||"",titulaireNom:holderName(b.userId,b),
+    organisateurId:b.organisateurId||"",evenementId:b.evenementId,
+    evenementTitre:b.evenementTitre||"",billetId:b.id,numero:b.numero||"",
+    montant:montant,moyen:f.moyen.value,statut:f.statut.value,
+    reference:f.reference.value.trim(),note:f.note.value.trim(),
+    creePar:state.user?state.user.id:"",creeLe:new Date().toISOString(),
+    effectueLe:f.statut.value==="effectué"?new Date().toISOString():""};
+  var id="remb-"+Date.now().toString(36)+Math.floor(Math.random()*999);
+  state.refunds.unshift(Object.assign({id:id},data));
+  state.msg={type:"ok",text:t("refundSaved")};
+  persistDoc("remboursements",id,data,state.refunds);
+  createNotification(b.userId,"remboursement",t("refundT"),
+    t("refundSaved")+" : "+fmtPrice(montant)+" · "+(b.evenementTitre||"")
+    +" · "+refundStatusLabel(data.statut),b.evenementId);
+  return false;
+}
+function setRefundStatus(id,statut){
+  var r=state.refunds.filter(function(x){return x.id===id;})[0];if(!r)return;
+  r.statut=statut;
+  if(statut==="effectué")r.effectueLe=new Date().toISOString();
+  state.msg={type:"ok",text:t("refundSaved")};
+  if(isRealDb())db.collection("remboursements").doc(id)
+    .update({statut:statut,effectueLe:r.effectueLe||""})
+    .then(function(){render();})
+    .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  else render();
+  if(statut==="effectué")createNotification(r.userId,"remboursement",t("refundT"),
+    t("refundDoneStatus")+" : "+fmtPrice(r.montant)+" · "+(r.evenementTitre||""),
+    r.evenementId);
+}
+function genCreditCode(){
+  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",code="GA-AV-";
+  for(var i=0;i<6;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+function createCredit(e){
+  e.preventDefault();var f=e.target;
+  var montant=money2(f.montant.value);
+  if(!(montant>0)){state.msg={type:"bad",text:t("errGeneric")};render();return false;}
+  var b=f.billetId.value
+    ?state.billets.filter(function(x){return x.id===f.billetId.value;})[0]:null;
+  var ev=f.evenementId.value?findEvent(f.evenementId.value):(b?findEvent(b.evenementId):null);
+  var code=genCreditCode();
+  while(state.credits.some(function(c){return c.code===code;}))code=genCreditCode();
+  var data={code:code,montant:montant,soldeRestant:montant,statut:"actif",
+    userId:b?b.userId||"":"",
+    beneficiaireNom:f.beneficiaireNom.value.trim()||(b?holderName(b.userId,b):""),
+    organisateurId:ev?(ev.proprietaireId||""):(isAssoc(state.user)?state.user.id:""),
+    evenementId:ev?ev.id:"",evenementTitre:ev?loc(ev.titre):"",
+    billetId:b?b.id:"",numero:b?b.numero||"":"",
+    expireLe:f.expireLe.value||"",note:f.note.value.trim(),
+    creePar:state.user?state.user.id:"",creeLe:new Date().toISOString()};
+  state.credits.unshift(Object.assign({id:code},data));
+  state.msg={type:"ok",text:t("creditSaved")+" : "+code};
+  persistDoc("avoirs",code,data,state.credits);
+  if(data.userId)createNotification(data.userId,"avoir",t("creditT"),
+    t("creditSaved")+" : "+code+" · "+fmtPrice(montant),data.evenementId);
+  return false;
+}
+function setCreditStatus(id,statut){
+  var c=state.credits.filter(function(x){return x.id===id;})[0];if(!c)return;
+  c.statut=statut;
+  state.msg={type:"ok",text:t("creditSaved")};
+  if(isRealDb())db.collection("avoirs").doc(id).update({statut:statut})
+    .then(function(){render();})
+    .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  else render();
+}
+/* Utilisation d'un avoir lors d'une réservation (code connu du participant) */
+function creditNorm(code){return String(code||"").trim().toUpperCase().replace(/\s+/g,"");}
+function lookupCredit(code){
+  code=creditNorm(code);if(!code)return Promise.resolve(null);
+  if(isRealDb())return db.collection("avoirs").doc(code).get()
+    .then(function(doc){return doc.exists?Object.assign({id:doc.id},doc.data()):null;});
+  var c=state.credits.filter(function(x){return creditNorm(x.code)===code;})[0];
+  return Promise.resolve(c||null);
+}
+function creditCheck(c,ev){
+  if(!c||c.statut!=="actif")return "creditInvalid";
+  if(!(Number(c.soldeRestant!=null?c.soldeRestant:c.montant)>0))return "creditExhausted";
+  if(c.expireLe&&new Date(c.expireLe)<new Date())return "creditExpired";
+  if(c.evenementId&&ev&&c.evenementId!==ev.id)return "creditWrongOrg";
+  if(c.organisateurId&&ev&&(ev.proprietaireId||"")!==c.organisateurId)
+    return "creditWrongOrg";
+  return null;
+}
+function applyCredit(eventId,catId,btn){
+  var form=btn.closest("form");if(!form)return;
+  var code=creditNorm(form.codeAvoir?form.codeAvoir.value:"");
+  var ev=findEvent(eventId);if(!ev)return;
+  state._reserveQtyCat=catId;
+  state._reserveQty=form.qte?Math.max(1,parseInt(form.qte.value,10)||1):1;
+  if(!code){delete state.creditApplied[promoKey(eventId,catId)];render();return;}
+  lookupCredit(code).then(function(c){
+    var err=creditCheck(c,ev);
+    if(err){delete state.creditApplied[promoKey(eventId,catId)];
+      state.msg={type:"bad",text:t(err)};render();return;}
+    state.creditApplied[promoKey(eventId,catId)]={code:code,
+      solde:Number(c.soldeRestant!=null?c.soldeRestant:c.montant)};
+    state.msg={type:"ok",text:t("creditApplied")+" : "+code+" · "
+      +fmtPrice(state.creditApplied[promoKey(eventId,catId)].solde)};
+    render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+}
+function creditFormHtml(ev,c){
+  if(!(Number(c.prix)>0))return "";
+  var applied=state.creditApplied[promoKey(ev.id,c.id)];
+  return '<div class="promoapply"><label>'+esc(t("creditCode"))
+  +'<input name="codeAvoir" autocomplete="off" style="text-transform:uppercase" value="'
+  +esc(applied?applied.code:"")+'" placeholder="GA-AV-XXXXXX"></label>'
+  +'<button type="button" class="btn ghost" onclick="applyCredit(\''+ev.id+'\',\''+c.id+'\',this)">'
+  +esc(t("creditApply"))+'</button></div>'
+  +(applied?'<p class="msg ok">'+esc(t("creditApplied"))+' : '+esc(applied.code)
+    +' · '+esc(t("creditBalance"))+' <strong>'+esc(fmtPrice(applied.solde))+'</strong></p>':"");
+}
+function consumeCredit(credit,used,billet){
+  if(!credit||!(used>0))return;
+  var rest=money2(Number(credit.soldeRestant!=null?credit.soldeRestant:credit.montant)-used);
+  var statut=rest>0?"actif":"utilisé";
+  var local=state.credits.filter(function(x){return x.code===credit.code;})[0];
+  if(local){local.soldeRestant=rest;local.statut=statut;}
+  delete state.creditApplied[promoKey(billet.evenementId,billet.categorieId)];
+  if(isRealDb())db.collection("avoirs").doc(credit.code)
+    .update({soldeRestant:rest,statut:statut,
+      dernierUsageLe:new Date().toISOString(),dernierBillet:billet.numero||""})
+    .catch(function(){});
+}
+
+/* ----- Exports comptables ----- */
+function comptaScopeEvents(){
+  var ids=state._comptaScopeIds||state.events.map(function(ev){return ev.id;});
+  return state.events.filter(function(ev){return ids.indexOf(ev.id)>=0;});
+}
+function exportCompta(){
+  var eventsList=comptaScopeEvents();
+  var rows=[[t("events"),t("date"),t("organizedBy"),t("gaugeT"),
+    t("statReserved"),t("statEntered"),t("statCancelled"),t("statFill")+" (%)",
+    t("grossRevenue")+" (€)",t("refundsPending")+" (€)",t("refundsDone")+" (€)",
+    t("creditsActive")+" (€)",t("creditsUsed")+" (€)",t("netRevenue")+" (€)",
+    t("avgBasket")+" (€)"]];
+  eventsList.forEach(function(ev){
+    var a=comptaAgg([ev]),g=eventGauge(ev);
+    rows.push([loc(ev.titre),ev.date||"",ev.organisateurNom||"Global Alliance",
+      g.sold+" / "+g.capacity,a.reserved,a.entered,a.cancelled,a.fill,
+      String(a.revenue).replace(".",","),String(a.refundsPending).replace(".",","),
+      String(a.refundsDone).replace(".",","),String(a.creditsActive).replace(".",","),
+      String(a.creditsUsed).replace(".",","),String(a.net).replace(".",","),
+      String(a.avgBasket).replace(".",",")]);});
+  downloadCsv("comptabilite-global-alliance.csv",rows);
+}
+function exportRefunds(){
+  var rows=[[t("date"),t("events"),t("ticketNo"),t("holder"),
+    t("refundAmount")+" (€)",t("refundMethod"),t("refundStatus"),
+    t("refundRef"),t("refundNote")]];
+  scopedRefunds(comptaScopeEvents()).forEach(function(r){
+    rows.push([r.creeLe||"",r.evenementTitre||"",r.numero||"",r.titulaireNom||"",
+      String(money2(r.montant)).replace(".",","),refundMethodLabel(r.moyen),
+      refundStatusLabel(r.statut),r.reference||"",r.note||""]);});
+  downloadCsv("remboursements-global-alliance.csv",rows);
+}
+function exportCredits(){
+  var rows=[[t("creditCode"),t("creditAmount")+" (€)",t("creditBalance")+" (€)",
+    t("statut"),t("creditBeneficiary"),t("events"),t("creditExpiry"),t("date")]];
+  scopedCredits(comptaScopeEvents()).forEach(function(c){
+    rows.push([c.code,String(money2(c.montant)).replace(".",","),
+      String(money2(c.soldeRestant!=null?c.soldeRestant:c.montant)).replace(".",","),
+      creditStatusLabel(c.statut),c.beneficiaireNom||"",c.evenementTitre||"",
+      c.expireLe||"",c.creeLe||""]);});
+  downloadCsv("avoirs-global-alliance.csv",rows);
+}
+function exportStats(){
+  var eventsList=comptaScopeEvents();
+  var rows=[[t("events"),t("statReserved"),t("statEntered"),t("statCancelled"),
+    t("entryRate")+" (%)",t("cancelRate")+" (%)",t("statWaitlist"),
+    t("grossRevenue")+" (€)",t("netRevenue")+" (€)"]];
+  eventsList.forEach(function(ev){
+    var a=comptaAgg([ev]);
+    rows.push([loc(ev.titre),a.reserved,a.entered,a.cancelled,a.entryRate,
+      a.cancelRate,a.waitlist,String(a.revenue).replace(".",","),
+      String(a.net).replace(".",",")]);});
+  downloadCsv("statistiques-global-alliance.csv",rows);
+}
+
+/* ----- Statistiques avancées ----- */
+function advancedStatsHtml(eventsList){
+  var agg=comptaAgg(eventsList);
+  var ids={};eventsList.forEach(function(ev){ids[ev.id]=true;});
+  var byCat={};
+  state.billets.forEach(function(b){
+    if(!ids[b.evenementId])return;
+    var key=b.evenementTitre+" — "+b.categorie;
+    byCat[key]=byCat[key]||{reserved:0,entered:0,cancelled:0,revenue:0};
+    var q=Number(b.quantite||1);
+    if(b.statut==="Réservé"){byCat[key].reserved+=q;byCat[key].revenue+=billetRevenue(b);}
+    else if(b.statut==="Entré"){byCat[key].entered+=q;byCat[key].revenue+=billetRevenue(b);}
+    else if(b.statut==="Annulé")byCat[key].cancelled+=q;
+  });
+  var byDay={};
+  state.billets.forEach(function(b){
+    if(!ids[b.evenementId]||!b.creeLe)return;
+    if(b.statut!=="Réservé"&&b.statut!=="Entré")return;
+    var day=String(b.creeLe).slice(0,10);
+    byDay[day]=byDay[day]||{places:0,revenue:0};
+    byDay[day].places+=Number(b.quantite||1);
+    byDay[day].revenue+=billetRevenue(b);
+  });
+  var days=Object.keys(byDay).sort().slice(-14);
+  var maxPlaces=days.reduce(function(m,d){return Math.max(m,byDay[d].places);},0);
+  var promoUses=state.promos.filter(function(p){return ids[p.evenementId];})
+    .reduce(function(s,p){return s+Number(p.utilisations||0);},0);
+  var wlTotal=0,wlConverted=0,seenWl={};
+  state.waitlistOrg.concat(state.waitlist).forEach(function(w){
+    if(!ids[w.evenementId]||seenWl[w.id])return;
+    seenWl[w.id]=true;wlTotal++;
+    if(w.statut==="reserve")wlConverted++;
+  });
+  return '<h2>'+esc(t("statsAdvanced"))+'</h2>'
+  +'<div class="statgrid"><div class="statcard"><h3>'+esc(t("statsAdvanced"))+'</h3><dl>'
+  +'<dt>'+esc(t("entryRate"))+'</dt><dd>'+agg.entryRate+' %</dd>'
+  +'<dt>'+esc(t("cancelRate"))+'</dt><dd>'+agg.cancelRate+' %</dd>'
+  +'<dt>'+esc(t("avgBasket"))+'</dt><dd>'+esc(fmtPrice(agg.avgBasket))+'</dd>'
+  +'<dt>'+esc(t("grossRevenue"))+'</dt><dd>'+esc(fmtPrice(agg.revenue))+'</dd>'
+  +'<dt>'+esc(t("refundsPending"))+'</dt><dd>'+esc(fmtPrice(agg.refundsPending))+'</dd>'
+  +'<dt>'+esc(t("refundsDone"))+'</dt><dd>'+esc(fmtPrice(agg.refundsDone))+'</dd>'
+  +'<dt>'+esc(t("creditsActive"))+'</dt><dd>'+esc(fmtPrice(agg.creditsActive))+'</dd>'
+  +'<dt>'+esc(t("netRevenue"))+'</dt><dd>'+esc(fmtPrice(agg.net))+'</dd>'
+  +'<dt>'+esc(t("promoUsesStat"))+'</dt><dd>'+promoUses+'</dd>'
+  +'<dt>'+esc(t("waitlistConversion"))+'</dt><dd>'
+  +(wlTotal?Math.round(wlConverted/wlTotal*100)+" % ("+wlConverted+" / "+wlTotal+")":"—")
+  +'</dd></dl></div></div>'
+  +'<div class="panel"><h2>'+esc(t("byCategory"))+'</h2>'
+  +(Object.keys(byCat).length?Object.keys(byCat).sort().map(function(key){
+      var c=byCat[key];
+      return '<div class="rowline"><p><strong>'+esc(key)+'</strong><br><span class="hint">'
+      +esc(t("statReserved"))+' : '+c.reserved+' · '+esc(t("statEntered"))+' : '+c.entered
+      +' · '+esc(t("statCancelled"))+' : '+c.cancelled+'</span></p>'
+      +'<strong>'+esc(fmtPrice(money2(c.revenue)))+'</strong></div>';}).join("")
+    :'<p>'+esc(t("noParticipants"))+'</p>')
+  +'</div>'
+  +'<div class="panel"><h2>'+esc(t("salesByDay"))+'</h2>'
+  +(days.length?days.map(function(day){
+      var d=byDay[day],pct=maxPlaces?Math.round(d.places/maxPlaces*100):0;
+      return '<div class="rowline"><p><strong>'+esc(day)+'</strong> <span class="hint">'
+      +d.places+' · '+esc(fmtPrice(money2(d.revenue)))+'</span>'
+      +'<span class="fillbar" style="display:block;min-width:160px"><span style="width:'
+      +pct+'%"></span></span></p></div>';}).join("")
+    :'<p>'+esc(t("noParticipants"))+'</p>')
+  +'</div>';
+}
+
+/* ----- Annulation d'événement avec notifications ----- */
+function cancelEventPanelHtml(eventsList){
+  var ev=state.cancelEventId
+    ?eventsList.filter(function(x){return x.id===state.cancelEventId;})[0]:null;
+  if(!ev)return "";
+  var reserved=state.billets.filter(function(b){
+    return b.evenementId===ev.id&&b.statut==="Réservé";});
+  var paid=reserved.filter(function(b){return billetRevenue(b)>0;});
+  return '<div class="panel"><h2>'+esc(t("cancelEventT"))+' — '+esc(loc(ev.titre))+'</h2>'
+  +'<p class="hint">'+esc(t("cancelEventLead"))+' '+reserved.length+' '
+  +esc(t("statReserved"))+' · '+paid.length+' '+esc(t("refundT"))+'.</p>'
+  +'<form onsubmit="return cancelEvent(event,\''+ev.id+'\')">'
+  +'<label>'+esc(t("cancelReason"))+'<textarea name="motif" required></textarea></label>'
+  +'<label class="check"><input type="checkbox" name="notify" checked> '
+  +esc(t("cancelNotify"))+'</label>'
+  +'<label class="check"><input type="checkbox" name="createRefunds" checked> '
+  +esc(t("cancelCreateRefunds"))+'</label>'
+  +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+  +'<button type="submit" class="btn danger">'+esc(t("cancelEventConfirm"))+'</button>'
+  +'<button type="button" class="btn ghost" onclick="state.cancelEventId=null;render()">'
+  +esc(t("back"))+'</button></span></form></div>';
+}
+function cancelEvent(e,eventId){
+  e.preventDefault();var f=e.target;
+  var ev=findEvent(eventId);if(!ev)return false;
+  var motif=f.motif.value.trim();
+  var notify=f.notify.checked,createRefunds=f.createRefunds.checked;
+  var now=new Date().toISOString();
+  var reserved=state.billets.filter(function(b){
+    return b.evenementId===ev.id&&b.statut==="Réservé";});
+  var wl=state.waitlistOrg.filter(function(w){
+    return w.evenementId===ev.id
+      &&(w.statut==="en attente"||w.statut==="notifie");});
+  var refundsCreated=[];
+  reserved.forEach(function(b){
+    if(createRefunds&&billetRevenue(b)>0){
+      var rid="remb-"+Date.now().toString(36)+Math.floor(Math.random()*99999);
+      var rdata={userId:b.userId||"",titulaireNom:holderName(b.userId,b),
+        organisateurId:b.organisateurId||ev.proprietaireId||"",
+        evenementId:ev.id,evenementTitre:loc(ev.titre),billetId:b.id,
+        numero:b.numero||"",montant:money2(billetRevenue(b)),moyen:"virement",
+        statut:"à effectuer",reference:"",note:motif,
+        creePar:state.user?state.user.id:"",creeLe:now,effectueLe:""};
+      refundsCreated.push(Object.assign({id:rid},rdata));
+    }
+  });
+  var applyLocal=function(){
+    ev.statut="annulé";ev.annuleLe=now;ev.annulationMotif=motif;
+    reserved.forEach(function(b){
+      b.statut="Annulé";b.annulationMotif=motif;b.annuleLe=now;});
+    wl.forEach(function(w){w.statut="annule";});
+    state.waitlistQueue.forEach(function(w){
+      if(w.evenementId===ev.id)w.statut="annule";});
+    refundsCreated.forEach(function(r){state.refunds.unshift(r);});
+    state.cancelEventId=null;
+    state.msg={type:"ok",text:t("cancelEventDone")+" : "+loc(ev.titre)
+      +" ("+reserved.length+" · "+refundsCreated.length+" "+t("refundT")+")"};
+    render();
+    if(notify){
+      reserved.forEach(function(b){
+        createNotification(b.userId,"evenement_annule",t("eventCancelled"),
+          loc(ev.titre)+" — "+motif,ev.id);
+        if(b.emailNotification)
+          maybeSendEmail("evenement_annule",b.emailNotification,
+            Object.assign(ticketCtx(b),{motif:motif}));
+      });
+      wl.forEach(function(w){
+        createNotification(w.userId,"evenement_annule",t("eventCancelled"),
+          loc(ev.titre)+" — "+motif,ev.id);
+        if(w.emailNotification){
+          var ctx={nom:w.titulaireNom||"",evenement:loc(ev.titre),
+            date:fmtDateFr(ev.date),lieu:loc(ev.lieu),categorie:w.categorie||"",
+            quantite:w.quantite||1,numero:"",motif:motif,lien:BILLETTERIE_URL};
+          maybeSendEmail("evenement_annule",w.emailNotification,ctx);
+        }
+      });
+    }
+  };
+  if(isRealDb()&&!ev.exemple){
+    var batch=db.batch();
+    batch.update(db.collection("evenements").doc(ev.id),
+      {statut:"annulé",annuleLe:now,annulationMotif:motif});
+    reserved.forEach(function(b){
+      batch.update(db.collection("billetsBilletterie").doc(b.id),
+        {statut:"Annulé",annulationMotif:motif,annuleLe:now});});
+    wl.forEach(function(w){
+      batch.update(db.collection("listeAttente").doc(w.id),{statut:"annule"});
+      batch.update(db.collection("fileAttente").doc(w.id),{statut:"annule"});
+    });
+    refundsCreated.forEach(function(r){
+      var data=Object.assign({},r);delete data.id;
+      batch.set(db.collection("remboursements").doc(r.id),data);});
+    batch.commit().then(applyLocal).catch(function(){
+      state.msg={type:"bad",text:t("errGeneric")};render();});
+    return false;
+  }
+  applyLocal();
+  return false;
+}
+
+/* ----- Contrôle d'entrée hors ligne ----- */
+var OFFLINE_CACHE_KEY="ga_billetterie_offline_billets";
+var OFFLINE_QUEUE_KEY="ga_billetterie_offline_queue";
+function offlineCache(){
+  try{return JSON.parse(localStorage.getItem(OFFLINE_CACHE_KEY)||"null");}
+  catch(err){return null;}
+}
+function offlineQueue(){
+  try{return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY)||"[]");}
+  catch(err){return [];}
+}
+function saveOfflineQueue(q){
+  try{localStorage.setItem(OFFLINE_QUEUE_KEY,JSON.stringify(q));}catch(err){}
+  state.offlineQueue=q;
+}
+function cacheOfflineBillets(){
+  var billets=state.billets.map(function(b){
+    return {id:b.id,numero:b.numero,statut:b.statut,userId:b.userId||"",
+      titulaireNom:holderName(b.userId,b),organisateurId:b.organisateurId||"",
+      evenementId:b.evenementId,evenementTitre:b.evenementTitre||"",
+      categorie:b.categorie||"",quantite:b.quantite||1,
+      siegeLabel:b.siegeLabel||"",entreLe:b.entreLe||""};});
+  try{
+    localStorage.setItem(OFFLINE_CACHE_KEY,JSON.stringify(
+      {date:new Date().toISOString(),billets:billets}));
+    state.msg={type:"ok",text:t("offlineCached")+" : "+billets.length};
+  }catch(err){state.msg={type:"bad",text:t("errGeneric")};}
+  render();
+}
+function offlinePanelHtml(){
+  var cache=offlineCache(),queue=offlineQueue();
+  return '<div class="panel"><h2>'+esc(t("offlineT"))+'</h2>'
+  +'<p class="lead">'+esc(t("offlineLead"))+'</p>'
+  +'<p class="hint">'+(navigator.onLine?esc(t("onlineNow")):esc(t("offlineNow")))
+  +' · '+(cache?esc(t("offlineCached"))+" : "+cache.billets.length+" · "
+      +esc(fmtDate(cache.date)):esc(t("offlineNoCache")))
+  +' · '+esc(t("offlinePending"))+' : '+queue.length+'</p>'
+  +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+  +'<button type="button" class="btn gold small" onclick="cacheOfflineBillets()">'
+  +esc(t("offlineDownload"))+'</button>'
+  +(queue.length?'<button type="button" class="btn small" onclick="syncOfflineQueue()">'
+    +esc(t("offlineSync"))+' ('+queue.length+')</button>':"")
+  +'</span></div>';
+}
+function offlineCheckEntry(numero){
+  stopScan();
+  var cache=offlineCache();
+  if(!cache||!cache.billets.length){
+    state.controlMsg={type:"bad",text:t("offlineNoCache")};render();return;}
+  var b=cache.billets.filter(function(x){
+    return String(x.numero||"").toUpperCase()===numero;})[0];
+  if(!b){state.controlMsg={type:"bad",text:t("offlineUnknown")+" ("+numero+")"};render();return;}
+  if(isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle")
+      &&b.organisateurId!==state.user.id){
+    state.controlMsg={type:"bad",text:t("entryNotYours")};render();return;}
+  if(b.statut==="Entré"){
+    state.controlMsg={type:"bad",text:t("entryUsed")+" ("+b.numero+")"};render();return;}
+  if(b.statut==="Annulé"){
+    state.controlMsg={type:"bad",text:t("entryCancelled")+" ("+b.numero+")"};render();return;}
+  if(b.statut!=="Réservé"){
+    state.controlMsg={type:"bad",text:t("entryTransferred")+" ("+b.numero+")"};render();return;}
+  var entreLe=new Date().toISOString();
+  b.statut="Entré";b.entreLe=entreLe;
+  try{localStorage.setItem(OFFLINE_CACHE_KEY,JSON.stringify(cache));}catch(err){}
+  var queue=offlineQueue();
+  queue.push({billetId:b.id,numero:b.numero,entreLe:entreLe,
+    controleurId:state.user?state.user.id:""});
+  saveOfflineQueue(queue);
+  var local=state.billets.filter(function(x){return x.id===b.id;})[0];
+  if(local){local.statut="Entré";local.entreLe=entreLe;}
+  state.controlMsg={type:"ok",text:t("offlineQueued")+" "+b.evenementTitre
+    +" · "+b.categorie+" · x"+b.quantite+" ("+b.numero+")"};
+  render();
+}
+function syncOfflineQueue(){
+  var queue=offlineQueue();
+  if(!queue.length)return;
+  if(!navigator.onLine){
+    state.controlMsg={type:"warn",text:t("offlineNow")};render();return;}
+  if(!isRealDb()){
+    queue.forEach(function(q){
+      var local=state.billets.filter(function(x){return x.id===q.billetId;})[0];
+      if(local&&local.statut==="Réservé"){local.statut="Entré";local.entreLe=q.entreLe;}
+    });
+    saveOfflineQueue([]);
+    state.controlMsg={type:"ok",text:t("offlineSynced")+" : "+queue.length};
+    render();return;
+  }
+  var done=0,conflicts=0;
+  queue.reduce(function(p,q){
+    return p.then(function(){
+      var ref=db.collection("billetsBilletterie").doc(q.billetId);
+      return db.runTransaction(function(tx){
+        return tx.get(ref).then(function(doc){
+          if(!doc.exists||doc.data().statut!=="Réservé"){
+            conflicts++;return;
+          }
+          tx.update(ref,{statut:"Entré",entreLe:q.entreLe});
+          done++;
+        });
+      }).catch(function(){conflicts++;});
+    });
+  },Promise.resolve()).then(function(){
+    saveOfflineQueue([]);
+    state.controlMsg={type:conflicts?"warn":"ok",
+      text:t("offlineSynced")+" : "+done
+        +(conflicts?" · "+conflicts+" "+t("offlineConflicts"):"")};
+    render();
+  });
+}
+
+/* ----- Temps réel : jauge et billets (Firestore onSnapshot) ----- */
+var realtimeUnsubs=[],waitlistAutoAt={};
+function stopRealtime(){
+  realtimeUnsubs.forEach(function(u){try{u();}catch(err){}});
+  realtimeUnsubs=[];
+}
+function realtimeRender(){
+  var active=document.activeElement;
+  var typing=active&&/INPUT|SELECT|TEXTAREA/.test(active.tagName||"");
+  if(typing||state.editId||state.scanActive)return;
+  if(["home","event","tickets","admin","organizer"].indexOf(state.page)>=0)render();
+}
+function startRealtime(){
+  stopRealtime();
+  if(!isRealDb())return;
+  var eventQueries=[];
+  if(isAdmin(state.user))eventQueries.push(db.collection("evenements"));
+  else{
+    eventQueries.push(db.collection("evenements")
+      .where("statutValidation","==","publié"));
+    if(state.user)eventQueries.push(db.collection("evenements")
+      .where("proprietaireId","==",state.user.id));
+  }
+  eventQueries.forEach(function(q){
+    realtimeUnsubs.push(q.onSnapshot(function(snap){
+      var changed=false;
+      snap.docs.forEach(function(d){
+        var ev=Object.assign({id:d.id},d.data());
+        var i=state.events.findIndex(function(x){return x.id===ev.id;});
+        if(i>=0)state.events[i]=ev;else state.events.push(ev);
+        changed=true;
+        /* Liste d'attente automatique : dès qu'une place se libère,
+           la première personne en attente est prévenue (compte + e-mail
+           opt-in depuis l'espace organisateur), sans action manuelle. */
+        if((isAdmin(state.user)||isAssoc(state.user))&&ev.statut==="ouvert"){
+          var last=waitlistAutoAt[ev.id]||0;
+          if(Date.now()-last>60000
+              &&ev.categories.some(function(c){return Number(c.placesRestantes||0)>0;})){
+            waitlistAutoAt[ev.id]=Date.now();
+            checkWaitlistForEvent(ev);
+          }
+        }
+      });
+      if(changed){state.gaugeUpdatedAt=Date.now();realtimeRender();}
+    },function(){}));
+  });
+  if(state.user){
+    var billetQueries=[db.collection("billetsBilletterie")
+      .where("userId","==",state.user.id)];
+    if(isAssoc(state.user))billetQueries.push(db.collection("billetsBilletterie")
+      .where("organisateurId","==",state.user.id));
+    if(isAdmin(state.user)||can(state.user,"controle"))
+      billetQueries.push(db.collection("billetsBilletterie"));
+    billetQueries.forEach(function(q){
+      realtimeUnsubs.push(q.onSnapshot(function(snap){
+        mergeBillets(snap);state.gaugeUpdatedAt=Date.now();realtimeRender();
+      },function(){}));
+    });
+  }
+}
+window.addEventListener("online",function(){
+  if(offlineQueue().length)syncOfflineQueue();
+  else if(state.page==="admin"||state.page==="organizer")render();
+});
+window.addEventListener("offline",function(){
+  if(state.page==="admin"||state.page==="organizer")render();
+});
+
 
 /* ----- Scan QR code par caméra ----- */
 var scanStream=null,scanTimer=null;
@@ -2313,15 +3277,15 @@ de:["Impressum",[
 cgu:{fr:["Conditions générales d'utilisation et de vente",[
 "Objet : la présente billetterie permet de réserver des places pour les événements organisés par Global Alliance ou ses associations membres. La création d'un compte est nécessaire pour réserver.",
 "Réservations gratuites : tant que le paiement en ligne n'est pas activé, toutes les réservations sont gratuites, y compris pour les catégories dont le prix est affiché à titre d'information. Aucun encaissement n'est effectué sur ce site.",
-"Paiement Stripe : lorsqu'une catégorie payante dispose d'un lien de paiement Stripe renseigné par l'administration, le bouton « Payer » redirige vers la page de paiement sécurisée de Stripe. Le billet n'est confirmé qu'après le paiement. Les conditions de remboursement applicables seront précisées ici avant l'activation du paiement : à compléter.",
+"Paiement Stripe : lorsqu'une catégorie payante dispose d'un lien de paiement Stripe renseigné par l'administration, le bouton « Payer » redirige vers la page de paiement sécurisée de Stripe. Le billet n'est confirmé qu'après le paiement. Tant que Stripe n'est pas activé, aucun paiement n'est encaissé sur ce site ; si un billet payant a été réglé hors du site, le remboursement éventuel est effectué manuellement par l'association organisatrice (virement, espèces ou chèque) et suivi dans la comptabilité de la billetterie. Un avoir peut aussi être émis et utilisé lors d'une prochaine réservation.",
 "Billet et QR code : chaque réservation génère un billet portant un numéro unique et un QR code, à présenter à l'entrée. Un billet déjà utilisé ou annulé ne donne plus accès à l'événement.",
-"Annulation : vous pouvez annuler un billet non utilisé depuis « Mes billets » ; ses places sont alors libérées. L'administration peut clore les réservations d'un événement à tout moment, notamment lorsque la jauge est atteinte.",
+"Annulation : vous pouvez annuler un billet non utilisé depuis « Mes billets » ; ses places sont alors libérées et proposées automatiquement à la première personne en liste d'attente. L'administration peut clore les réservations ou annuler un événement à tout moment, notamment lorsque la jauge est atteinte ; en cas d'annulation de l'événement, les participants sont prévenus dans leur compte et les remboursements manuels éventuels sont suivis par l'association.",
 "Places limitées : le nombre de places restantes est décompté à chaque réservation et libéré à chaque annulation. La vérification s'effectue côté navigateur, sans transaction serveur ; en cas d'affluence simultanée exceptionnelle, l'administration vérifiera la liste des participants.",
 "Événements d'exemple : ils ne donnent lieu à aucune manifestation réelle et leurs billets, clairement étiquetés, ne sont pas valables pour un événement réel."]],
 en:["Terms of use and sale",[
 "Purpose: this ticketing service lets you book seats for events organised by Global Alliance or its member associations. An account is required to book.",
 "Free bookings: while online payment is not enabled, all bookings are free, including categories whose price is shown for information. No payment is taken on this site.",
-"Stripe payment: when a paid category has a Stripe payment link entered by the administration, the “Pay” button redirects to Stripe's secure payment page. The ticket is only confirmed after payment. Applicable refund terms will be specified here before payment is enabled: to be completed.",
+"Stripe payment: when a paid category has a Stripe payment link entered by the administration, the “Pay” button redirects to Stripe's secure payment page. The ticket is only confirmed after payment. Until Stripe is enabled, no payment is taken on this site; if a paid ticket was settled outside the site, any refund is made manually by the organising association (bank transfer, cash or cheque) and tracked in the ticketing accounting. A credit note may also be issued and used on a future booking.",
 "Ticket and QR code: each booking generates a ticket with a unique number and a QR code, to present at the entrance. A ticket already used or cancelled no longer grants access.",
 "Cancellation: you may cancel an unused ticket from “My tickets”; its seats are then released. The administration may close bookings for an event at any time, in particular when capacity is reached.",
 "Limited seats: remaining seats are deducted with each booking and released with each cancellation. Checking takes place in the browser, without a server transaction; in exceptional simultaneous demand, the administration will check the participant list.",
@@ -2329,7 +3293,7 @@ en:["Terms of use and sale",[
 es:["Condiciones generales de uso y de venta",[
 "Objeto: esta taquilla permite reservar plazas para los eventos organizados por Global Alliance o sus asociaciones miembros. Es necesario crear una cuenta para reservar.",
 "Reservas gratuitas: mientras el pago en línea no esté activado, todas las reservas son gratuitas, incluidas las categorías cuyo precio se muestra a título informativo. En este sitio no se realiza ningún cobro.",
-"Pago mediante Stripe: cuando una categoría de pago dispone de un enlace de pago de Stripe introducido por la administración, el botón «Pagar» redirige a la página de pago segura de Stripe. La entrada solo se confirma tras el pago. Las condiciones de reembolso aplicables se precisarán aquí antes de activar el pago: por completar.",
+"Pago mediante Stripe: cuando una categoría de pago dispone de un enlace de pago de Stripe introducido por la administración, el botón «Pagar» redirige a la página de pago segura de Stripe. La entrada solo se confirma tras el pago. Mientras Stripe no esté activado, no se cobra ningún pago en este sitio; si una entrada de pago se abonó fuera del sitio, el posible reembolso lo realiza manualmente la asociación organizadora (transferencia, efectivo o cheque) y se sigue en la contabilidad de la taquilla. También puede emitirse un vale para una próxima reserva.",
 "Entrada y código QR: cada reserva genera una entrada con un número único y un código QR, que debe presentarse en el acceso. Una entrada ya utilizada o cancelada ya no da acceso al evento.",
 "Cancelación: puede cancelar una entrada no utilizada desde «Mis entradas»; sus plazas se liberan entonces. La administración puede cerrar las reservas de un evento en cualquier momento, en particular al alcanzarse el aforo.",
 "Plazas limitadas: las plazas restantes se descuentan con cada reserva y se liberan con cada cancelación. La comprobación se realiza en el navegador, sin transacción en el servidor; en caso de demanda simultánea excepcional, la administración revisará la lista de participantes.",
@@ -2337,7 +3301,7 @@ es:["Condiciones generales de uso y de venta",[
 de:["Nutzungs- und Verkaufsbedingungen",[
 "Zweck: Dieser Ticketshop ermöglicht die Reservierung von Plätzen für Veranstaltungen der Global Alliance oder ihrer Mitgliedsvereine. Zur Reservierung ist ein Konto erforderlich.",
 "Kostenlose Reservierungen: Solange die Online-Zahlung nicht aktiviert ist, sind alle Reservierungen kostenlos, auch für Kategorien, deren Preis nur zur Information angezeigt wird. Auf dieser Seite erfolgt keine Zahlung.",
-"Zahlung über Stripe: Hat eine kostenpflichtige Kategorie einen von der Verwaltung eingetragenen Stripe-Zahlungslink, führt die Schaltfläche „Bezahlen“ zur sicheren Zahlungsseite von Stripe. Das Ticket wird erst nach der Zahlung bestätigt. Die geltenden Erstattungsbedingungen werden hier vor Aktivierung der Zahlung angegeben: noch zu ergänzen.",
+"Zahlung über Stripe: Hat eine kostenpflichtige Kategorie einen von der Verwaltung eingetragenen Stripe-Zahlungslink, führt die Schaltfläche „Bezahlen“ zur sicheren Zahlungsseite von Stripe. Das Ticket wird erst nach der Zahlung bestätigt. Solange Stripe nicht aktiviert ist, wird auf dieser Seite keine Zahlung abgebucht; wurde ein kostenpflichtiges Ticket außerhalb der Seite bezahlt, erfolgt eine etwaige Erstattung manuell durch den veranstaltenden Verein (Überweisung, Bargeld oder Scheck) und wird in der Buchhaltung der Ticketseite verfolgt. Es kann auch ein Gutschein für eine nächste Reservierung ausgestellt werden.",
 "Ticket und QR-Code: Jede Reservierung erstellt ein Ticket mit eindeutiger Nummer und QR-Code, das am Eingang vorzuzeigen ist. Ein bereits verwendetes oder storniertes Ticket gewährt keinen Zutritt mehr.",
 "Stornierung: Sie können ein ungenutztes Ticket unter „Meine Tickets“ stornieren; die Plätze werden dann freigegeben. Die Verwaltung kann die Reservierungen jederzeit schließen, insbesondere bei Erreichen der Kapazität.",
 "Begrenzte Plätze: Übrige Plätze werden bei jeder Reservierung abgezogen und bei jeder Stornierung freigegeben. Die Prüfung erfolgt im Browser, ohne Servertransaktion; bei außergewöhnlicher gleichzeitiger Nachfrage prüft die Verwaltung die Teilnehmerliste.",
@@ -2464,8 +3428,9 @@ function login(e){
   return false;
 }
 function logout(){
+  stopRealtime();
   if(FIREBASE_READY&&auth)auth.signOut().catch(function(){});
-  stopScan();state.user=null;state.notifEmail="";state.notifEmailLoaded=false;state.emailConfig=null;state.emailConfigLoaded=false;state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];go("home");
+  stopScan();state.user=null;state.notifEmail="";state.notifEmailLoaded=false;state.emailConfig=null;state.emailConfigLoaded=false;state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];state.refunds=[];state.credits=[];state.notifications=[];state.creditApplied={};go("home");
 }
 function reserve(e,eventId,catId){
   e.preventDefault();
@@ -2481,7 +3446,8 @@ function reserve(e,eventId,catId){
   var qte=seats.length?seats.length:Math.max(1,parseInt(e.target.qte.value,10)||1);
   if(qte>Number(cat.placesRestantes||0)){state.msg={type:"bad",text:t("notEnough")};render();return false;}
   var promoCode=e.target.codePromo?promoNorm(e.target.codePromo.value):"";
-  var doReserve=function(promo){
+  var creditCode=e.target.codeAvoir?creditNorm(e.target.codeAvoir.value):"";
+  var doReserve=function(promo,credit){
     var unitPrice=promo?promoUnitPrice(promo,cat.prix):Number(cat.prix||0);
     var seatKeys=seats.map(function(s){return s.key;});
     var zoneNames=[];seats.forEach(function(s){
@@ -2495,8 +3461,10 @@ function reserve(e,eventId,catId){
       zoneNom:zoneNames.join(", "),siegeIds:seatKeys,
       siegeLabel:seats.map(function(s){return s.label;}).join(" · "),
       prixUnitaire:Number(cat.prix||0),
-      prixFinal:Math.round(unitPrice*qte*100)/100,
+      prixFinal:Math.round(Math.max(0,unitPrice*qte-(credit?Math.min(Number(credit.soldeRestant!=null?credit.soldeRestant:credit.montant),unitPrice*qte):0))*100)/100,
       codePromo:promo?promoCode:"",
+      avoirCode:credit?creditCode:"",
+      avoirMontant:credit?Math.round(Math.min(Number(credit.soldeRestant!=null?credit.soldeRestant:credit.montant),unitPrice*qte)*100)/100:0,
       reduction:Math.round((Number(cat.prix||0)-unitPrice)*qte*100)/100,
       creeLe:new Date().toISOString()};
     var billetData=function(){
@@ -2511,6 +3479,7 @@ function reserve(e,eventId,catId){
         delete state.promoApplied[promoKey(ev.id,cat.id)];
       }
       state.billets.push(billet);state.selectedSeats=[];state.selectedZone=null;
+      if(credit)consumeCredit(credit,billet.avoirMontant,billet);
       markWaitlistReserved(billet);
       go("tickets");state.msg={type:"ok",text:t("reservedOk")};render();
       notifyTicketEmail("confirmation",billet).then(function(result){
@@ -2577,15 +3546,23 @@ function reserve(e,eventId,catId){
     }
     applyLocal();
   };
+  var withCredit=function(promo){
+    if(!creditCode){doReserve(promo,null);return;}
+    lookupCredit(creditCode).then(function(credit){
+      var err=creditCheck(credit,ev);
+      if(err){state.msg={type:"bad",text:t(err)};render();return;}
+      doReserve(promo,credit);
+    }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  };
   if(promoCode){
     lookupPromo(ev.id,promoCode).then(function(promo){
       var err=promoCheck(promo);
       if(err){state.msg={type:"bad",text:t(err)};render();return;}
-      doReserve(promo);
+      withCredit(promo);
     }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
     return false;
   }
-  doReserve(null);
+  withCredit(null);
   return false;
 }
 function cancelTicket(id){
@@ -2752,6 +3729,36 @@ function loadDataFirestore(uid){
       render();sendPendingWaitlistEmails();
     }).catch(function(){});
   }
+  /* Comptabilité : remboursements et avoirs lisibles (admin : tout ;
+     association : les siens ; participant : les siens). */
+  var refundQueries=[db.collection("remboursements").where("userId","==",uid).get()];
+  if(isAssoc(state.user))refundQueries.push(db.collection("remboursements").where("organisateurId","==",uid).get());
+  if(isAdmin(state.user))refundQueries.push(db.collection("remboursements").get());
+  Promise.all(refundQueries.map(function(q){return q.catch(function(){return null;});}))
+  .then(function(snaps){
+    var byId={};
+    snaps.forEach(function(snap){if(snap)snap.docs.forEach(function(d){
+      byId[d.id]=Object.assign({id:d.id},d.data());});});
+    state.refunds=Object.keys(byId).map(function(id){return byId[id];});
+    render();
+  }).catch(function(){});
+  var creditQueries=[db.collection("avoirs").where("userId","==",uid).get()];
+  if(isAssoc(state.user))creditQueries.push(db.collection("avoirs").where("organisateurId","==",uid).get());
+  if(isAdmin(state.user))creditQueries.push(db.collection("avoirs").get());
+  Promise.all(creditQueries.map(function(q){return q.catch(function(){return null;});}))
+  .then(function(snaps){
+    var byId={};
+    snaps.forEach(function(snap){if(snap)snap.docs.forEach(function(d){
+      byId[d.id]=Object.assign({id:d.id},d.data());});});
+    state.credits=Object.keys(byId).map(function(id){return byId[id];});
+    render();
+  }).catch(function(){});
+  db.collection("notificationsBilletterie").where("userId","==",uid).get()
+  .then(function(snap){
+    state.notifications=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    render();
+  }).catch(function(){});
+  startRealtime();
   if(isAdmin(state.user)){
     db.collection("usersBilletterie").get().then(function(snap){
       state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
@@ -2767,6 +3774,7 @@ if(FIREBASE_READY&&window.firebase){
     firebase.initializeApp(firebaseConfig);
     auth=firebase.auth();db=firebase.firestore();
     loadEventsFirestore().then(function(){render();});
+    startRealtime();
     auth.onAuthStateChanged(function(user){
       if(user){
         db.collection("usersBilletterie").doc(user.uid).get().then(function(doc){
@@ -2774,7 +3782,7 @@ if(FIREBASE_READY&&window.firebase){
           state.user=Object.assign({id:user.uid},data);
           syncUser(state.user);loadDataFirestore(user.uid);render();
         }).catch(function(){render();});
-      }else{state.user=null;render();}
+      }else{state.user=null;startRealtime();render();}
     });
   }catch(err){/* service indisponible : les exemples restent affichés en lecture */}
 }
