@@ -180,11 +180,11 @@ input[type=color]{padding:4px;height:44px}
 "use strict";
 /* ============================================================
    Billetterie Global Alliance — Super Confédération Internationale Faîtière
-   Firebase : projet indépendant « billetterie-global-alliance ».
+   Firebase : base commune Global Alliance « benevoles-global-alliance » (collections billetterie séparées).
    Configuration du projet branchée : comptes et réservations réelles
    actifs via Firebase Auth et Firestore.
    Collections Firestore :
-     users      { typeCompte:"participant"|"association", prenom, nom,
+     usersBilletterie { typeCompte:"participant"|"association", prenom, nom,
                   nomAssociation, rnaSiret, adresse, ville, domaine, contact,
                   presentation, admin,
                   permissions:{evenements,controle,confiance}, poste }
@@ -200,7 +200,7 @@ input[type=color]{padding:4px;height:44px}
                             categorieId, siegesNumerotes, rangs, siegesParRang}] } }
                   (« siegesPris » est public sur l'événement pour griser les
                   places prises sans exposer les billets des participants.)
-     billets    { userId, titulaireNom, organisateurId, evenementId,
+     billetsBilletterie { userId, titulaireNom, organisateurId, evenementId,
                   evenementTitre, categorie, categorieId, quantite, numero,
                   zoneNom, siegeIds:[…], siegeLabel,
                   statut:"Réservé"|"Entré"|"Annulé", creeLe, entreLe }
@@ -221,19 +221,19 @@ input[type=color]{padding:4px;height:44px}
      pour décrémenter/libérer les places et ajouter/retirer ses sièges
      dans plan.siegesPris) ; l'organisateur et l'admin gardent la main
      sur le reste du document, dont la définition des zones.
-   - billets : autoriser les champs categorieId, zoneNom, siegeIds et
+   - billetsBilletterie : autoriser les champs categorieId, zoneNom, siegeIds et
      siegeLabel à la création par le participant lui-même.
    - plansBibliotheque : lecture pour tout compte connecté (associations
      et admin choisissent un modèle), création/modification/suppression
-     réservées à l'admin (users/{uid}.admin == true).
+     réservées à l'admin (usersBilletterie/{uid}.admin == true).
    L'adresse e-mail sert uniquement à la connexion (Firebase Auth) :
    elle n'est jamais stockée dans Firestore ni affichée publiquement.
      contacts   { emailNotification, updatedAt }  (doc id = uid)
                   E-mail de notification OPT-IN ajouté volontairement au
                   profil (ou à l'inscription) pour recevoir confirmation,
                   annulation et rappel de billet. Jamais affiché
-                  publiquement, jamais dans « users ».
-     config/emailjs { serviceId, templateId, publicKey, updatedBy, updatedAt }
+                  publiquement, jamais dans « usersBilletterie ».
+     configBilletterie/emailjs { serviceId, templateId, publicKey, updatedBy, updatedAt }
                   Configuration EmailJS saisie par l'admin (onglet E-mails).
                   Vide/incomplète = aucun e-mail envoyé ni simulé.
    RÈGLES FIRESTORE À PUBLIER pour les e-mails (à ajouter aux règles
@@ -248,7 +248,7 @@ input[type=color]{padding:4px;height:44px}
        allow delete: if request.auth != null && request.auth.uid == uid;
        allow list: if false;
      }
-     match /config/emailjs {
+     match /configBilletterie/emailjs {
        // Lecture par tout compte connecté : le navigateur du participant
        // en a besoin pour envoyer sa propre confirmation via EmailJS
        // (la clé publique EmailJS n'est pas un secret).
@@ -376,16 +376,16 @@ input[type=color]{padding:4px;height:44px}
    l'administration, le bouton « Payer » redirige vers ce lien.
    ============================================================ */
 var firebaseConfig = {
-  apiKey: "AIzaSyBpBSMHa0cjBG1WExFTXqh_OaOa6JN0gFo",
-  authDomain: "billetterie-global-alliance.firebaseapp.com",
-  projectId: "billetterie-global-alliance",
-  storageBucket: "billetterie-global-alliance.firebasestorage.app",
-  messagingSenderId: "791272510892",
-  appId: "1:791272510892:web:497c9c8df1f96bcacb9609"
+  apiKey: "AIzaSyDUrFisLGCSB5jZr6c17KyHvO5_iGqOcYo",
+  authDomain: "benevoles-global-alliance.firebaseapp.com",
+  projectId: "benevoles-global-alliance",
+  storageBucket: "benevoles-global-alliance.firebasestorage.app",
+  messagingSenderId: "802247204756",
+  appId: "1:802247204756:web:b765be86e2e436bdfc7981"
 };
 var FIREBASE_READY = Object.keys(firebaseConfig).every(function(k){return typeof firebaseConfig[k]==="string" && firebaseConfig[k].length>0;});
 var CONTACT_EMAIL = "association.globalalliance@gmail.com";
-var POSTES = ["Président","Co-Président","Vice-Président","Trésorier Général","Trésorier Adjoint","Secrétaire Général","Secrétaire Adjoint","Secrétaire","Bureau de l'association"];
+var POSTES = ["Président","Co-présidents","Vice-présidents","Secrétaire général","Secrétaire","Secrétaire adjoint","Trésorier général","Trésorier adjoint"];
 
 /* ---------- Textes (le français est la source ; chaque langue repart du français) ---------- */
 var T = {
@@ -1091,7 +1091,7 @@ function emailConfigComplete(cfg){return !!(cfg&&cfg.serviceId&&cfg.templateId&&
 function loadEmailConfig(force){
   if(state.emailConfigLoaded&&!force)return Promise.resolve(state.emailConfig);
   if(!db||!state.user)return Promise.resolve(state.emailConfig);
-  return db.collection("config").doc("emailjs").get().then(function(doc){
+  return db.collection("configBilletterie").doc("emailjs").get().then(function(doc){
     state.emailConfig=doc.exists?doc.data():null;
     state.emailConfigLoaded=true;
     return state.emailConfig;
@@ -1201,7 +1201,7 @@ function saveEmailConfig(e){
     state.emailConfig=cfg;state.emailConfigLoaded=true;
     state.msg={type:"ok",text:t("emailConfigSaved")};render();};
   if(FIREBASE_READY&&db&&isAdmin(state.user)){
-    db.collection("config").doc("emailjs").set(Object.assign({},cfg,{
+    db.collection("configBilletterie").doc("emailjs").set(Object.assign({},cfg,{
       updatedBy:state.user.id,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()}))
       .then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
@@ -1598,13 +1598,13 @@ function checkEntryNumber(numero){
     else{
       b.statut="Entré";b.entreLe=new Date().toISOString();
       state.controlMsg={type:"ok",text:t("entryOk")+" "+b.evenementTitre+" · "+b.categorie+" · x"+b.quantite+(b.siegeLabel?" · "+b.siegeLabel:"")+" ("+b.numero+")"};
-      if(FIREBASE_READY&&db)db.collection("billets").doc(b.id).update({statut:"Entré",entreLe:b.entreLe}).catch(function(){});
+      if(FIREBASE_READY&&db)db.collection("billetsBilletterie").doc(b.id).update({statut:"Entré",entreLe:b.entreLe}).catch(function(){});
     }
     render();
   };
   var local=state.billets.filter(function(b){return b.numero.toUpperCase()===numero;})[0];
   if(local||!FIREBASE_READY||!db){apply(local||null);return;}
-  var q=db.collection("billets").where("numero","==",numero);
+  var q=db.collection("billetsBilletterie").where("numero","==",numero);
   if(isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle"))
     q=q.where("organisateurId","==",state.user.id);
   q.limit(1).get().then(function(snap){
@@ -1637,7 +1637,7 @@ function adminMembersHtml(){
 function persistUser(u){
   syncUser(u);
   if(state.user&&state.user.id===u.id)state.user=u;
-  if(FIREBASE_READY&&db)db.collection("users").doc(u.id).set(
+  if(FIREBASE_READY&&db)db.collection("usersBilletterie").doc(u.id).set(
     {prenom:u.prenom,nom:u.nom,admin:!!u.admin,permissions:u.permissions||{},poste:u.poste||""},{merge:true}).catch(function(){});
   state.msg={type:"ok",text:t("accessSaved")};render();
 }
@@ -2054,7 +2054,7 @@ function createTransfer(e,billetId){
     var batch=db.batch();
     var data=Object.assign({},transfert);delete data.id;
     batch.set(db.collection("transferts").doc(code),data);
-    batch.update(db.collection("billets").doc(b.id),{statut:"Transfert en cours",transfertCode:code});
+    batch.update(db.collection("billetsBilletterie").doc(b.id),{statut:"Transfert en cours",transfertCode:code});
     batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
     return false;
   }
@@ -2072,7 +2072,7 @@ function cancelTransfer(billetId){
   if(isRealDb()&&code){
     var batch=db.batch();
     batch.update(db.collection("transferts").doc(code),{statut:"annule"});
-    batch.update(db.collection("billets").doc(b.id),{statut:"Réservé",transfertCode:""});
+    batch.update(db.collection("billetsBilletterie").doc(b.id),{statut:"Réservé",transfertCode:""});
     batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
     return;
   }
@@ -2112,9 +2112,9 @@ function acceptTransfer(e){
       db.collection("transferts").doc(code).update({statut:"accepte",
           toUserId:state.user.id,toNom:displayName(state.user),
           accepteLe:new Date().toISOString()})
-        .then(function(){return db.collection("billets").doc(billet.id).set(billetData);})
+        .then(function(){return db.collection("billetsBilletterie").doc(billet.id).set(billetData);})
         .then(function(){
-          return db.collection("billets").doc(tr.billetId).update({statut:"Transféré"})
+          return db.collection("billetsBilletterie").doc(tr.billetId).update({statut:"Transféré"})
             .catch(function(){/* ancien billet déjà refusé au contrôle (transfert en cours) */});
         })
         .then(done)
@@ -2431,7 +2431,7 @@ function register(e){
   if(FIREBASE_READY&&auth){
     auth.createUserWithEmailAndPassword(email,pw).then(function(cred){
       var u=Object.assign({id:cred.user.uid},profile);
-      return db.collection("users").doc(u.id).set(profile)
+      return db.collection("usersBilletterie").doc(u.id).set(profile)
         .then(function(){
           if(notifEmail)return db.collection("contacts").doc(u.id)
             .set({emailNotification:notifEmail,updatedAt:firebase.firestore.FieldValue.serverTimestamp()})
@@ -2543,7 +2543,7 @@ function reserve(e,eventId,catId){
           }
           cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
           tx.update(ref,plan?{categories:cats,plan:plan}:{categories:cats});
-          tx.set(db.collection("billets").doc(billet.id),billetData());
+          tx.set(db.collection("billetsBilletterie").doc(billet.id),billetData());
         });
       }).then(applyLocal).catch(function(err){
         var promoErr=err&&String(err.message||"").indexOf("promo:")===0
@@ -2557,7 +2557,7 @@ function reserve(e,eventId,catId){
     }
     if(FIREBASE_READY&&db&&ev.exemple){
       var writeBillet=function(){
-        db.collection("billets").doc(billet.id).set(billetData()).then(applyLocal)
+        db.collection("billetsBilletterie").doc(billet.id).set(billetData()).then(applyLocal)
           .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});};
       if(promo){
         var exPromoRef=db.collection("codesPromo").doc(promoDocId(ev.id,promoCode));
@@ -2611,7 +2611,7 @@ function cancelTicket(id){
       if(state.page==="tickets")emailFeedback(t("cancelOk"),result);});
   };
   if(FIREBASE_READY&&db){
-    db.collection("billets").doc(id).update({statut:"Annulé"}).then(function(){
+    db.collection("billetsBilletterie").doc(id).update({statut:"Annulé"}).then(function(){
       var ev=findEvent(b.evenementId);
       if(ev&&!ev.exemple){
         var cats=ev.categories.map(function(c){
@@ -2713,9 +2713,9 @@ function loadDataFirestore(uid){
   loadPlansFirestore().then(function(){render();});
   /* Billets lisibles : les miens, ceux de mes événements si je suis
      une association organisatrice, tous si admin / contrôle. */
-  var queries=[db.collection("billets").where("userId","==",uid).get()];
-  if(isAssoc(state.user))queries.push(db.collection("billets").where("organisateurId","==",uid).get());
-  if(isAdmin(state.user)||can(state.user,"controle"))queries.push(db.collection("billets").get());
+  var queries=[db.collection("billetsBilletterie").where("userId","==",uid).get()];
+  if(isAssoc(state.user))queries.push(db.collection("billetsBilletterie").where("organisateurId","==",uid).get());
+  if(isAdmin(state.user)||can(state.user,"controle"))queries.push(db.collection("billetsBilletterie").get());
   queries.forEach(function(q){q.then(function(snap){mergeBillets(snap);render();}).catch(function(){});});
   /* Codes promo gérables : tous pour l'admin, les siens pour une association.
      Les participants ne listent jamais les codes (lecture unitaire du code connu). */
@@ -2753,7 +2753,7 @@ function loadDataFirestore(uid){
     }).catch(function(){});
   }
   if(isAdmin(state.user)){
-    db.collection("users").get().then(function(snap){
+    db.collection("usersBilletterie").get().then(function(snap){
       state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
       if(state.user){var me=state.users.filter(function(u){return u.id===state.user.id;})[0];if(me)state.user=me;}
       render();
@@ -2769,7 +2769,7 @@ if(FIREBASE_READY&&window.firebase){
     loadEventsFirestore().then(function(){render();});
     auth.onAuthStateChanged(function(user){
       if(user){
-        db.collection("users").doc(user.uid).get().then(function(doc){
+        db.collection("usersBilletterie").doc(user.uid).get().then(function(doc){
           var data=doc.exists?doc.data():{typeCompte:"participant",prenom:"",nom:"",admin:false,permissions:{evenements:false,controle:false,confiance:false},poste:""};
           state.user=Object.assign({id:user.uid},data);
           syncUser(state.user);loadDataFirestore(user.uid);render();
