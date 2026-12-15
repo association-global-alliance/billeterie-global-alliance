@@ -894,7 +894,7 @@ function renderChrome(){
   document.getElementById("brandSub").textContent=t("sub");
   document.getElementById("langs").innerHTML=["fr","en","es","de"].map(function(l){
     return '<button type="button" aria-pressed="'+(lang===l)+'" onclick="setLang(\''+l+'\')">'+l.toUpperCase()+'</button>';}).join("");
-  var items=[["home",t("navHome")],["offers",t("navOffers")],["associations",t("navAssociations")],["soutien",t("s_nav")],["tickets",t("navTickets")],["account",t("navAccount")],
+  var items=[["home",t("navHome")],["offers",t("navOffers")],["associations",t("navAssociations")],["soutien",t("s_nav")],["plus",t("g_nav")],["tickets",t("navTickets")],["account",t("navAccount")],
     ["organizer",isAssoc(state.user)?t("navMyAssoc"):t("navOrganizer")],["admin",t("navAdmin")]];
   document.getElementById("mainNav").innerHTML=items.map(function(i){
     var active=state.page===i[0]||(i[0]==="home"&&state.page==="event")||(i[0]==="associations"&&state.page==="assoc");
@@ -4447,6 +4447,7 @@ function render(){
   else if(state.page==="account")html=accountHtml();
   else if(state.page==="offers")html=offersHtml();
   else if(state.page==="soutien")html=soutienHtml();
+  else if(state.page==="plus")html=plusHtml();
   else if(state.page==="associations")html=associationsHtml();
   else if(state.page==="assoc")html=assocPageHtml();
   else if(state.page==="organizer")html=organizerHtml();
@@ -4521,7 +4522,7 @@ function loadDataFirestore(uid){
   loadEmailConfig(false).then(function(){if(state.page==="admin")render();});
   loadNotifEmail().then(function(){if(state.page==="account")render();});
   loadEventsFirestore().then(function(){render();});
-  loadOffersData(uid);state.soutienLoaded=false;loadSoutienData();
+  loadOffersData(uid);state.soutienLoaded=false;loadSoutienData();state.plusLoaded=false;loadPlusData();
   loadPlansFirestore().then(function(){render();});
   /* Billets lisibles : les miens, ceux de mes événements si je suis
      une association organisatrice, tous si admin / contrôle. */
@@ -4894,6 +4895,277 @@ function renvoyerDernierBillet(){
   if(!b)return;
   notifyTicketEmail("confirmation",b).then(function(result){
     emailFeedback(t("myTickets")+" — "+b.evenementTitre+".",result);});
+}
+
+
+/* ===== Groupes, parrainage, chèques cadeaux, tables, direct =====
+   Sans Stripe : lots, chèques cadeaux et tables sont des PROMESSES
+   suivies manuellement, aucun encaissement réalisé ni simulé.
+   Collections Firestore à autoriser avant usage réel (base commune
+   benevoles-global-alliance) : lotsGroupes, tablesBilletterie,
+   diffusionsDirect (lecture publique des actifs, écriture
+   organisateur/admin) ; commandesGroupes, reservationsTables,
+   chequesCadeaux, parrainages (création par le compte connecté pour
+   lui-même, lecture par lui-même + organisateur/admin, statut et
+   solde modifiables par organisateur/admin ; lecture unitaire d'un
+   chèque cadeau par son code pour la personne bénéficiaire).
+   Sans ces règles, les écritures réelles seront refusées. */
+Object.assign(T.fr,{"g_nav": "Groupes, cadeaux et direct", "g_titre": "Groupes, parrainage, chèques cadeaux, tables et direct", "g_lead": "Réservez des billets en lot pour votre groupe, parrainez vos proches, offrez un chèque cadeau, réservez une table entière ou suivez un événement en direct.", "g_noStripe": "Sans Stripe, aucun paiement n'est réalisé ni simulé : lots, chèques cadeaux et tables sont des promesses suivies manuellement par l'association, le règlement éventuel se fait hors du site.", "g_groupes": "Billets en lot pour les groupes", "g_billetsLot": "billets par lot", "g_reserverLot": "Réserver ce lot (promesse)", "g_lotOk": "Votre demande de lot groupe est enregistrée, en attente de validation et de règlement manuel par l'organisateur.", "g_nomGroupe": "Nom du groupe", "g_parrainage": "Parrainage", "g_monCode": "Votre code de parrainage", "g_parrainNote": "Partagez votre code : la personne parrainée le saisit ici. L'avantage éventuel est défini et accordé manuellement par l'association, aucun montant n'est versé sur ce site.", "g_codeParrain": "Code de votre parrain", "g_validerParrain": "Valider le parrainage", "g_parrainOk": "Parrainage enregistré. L'association vous contactera pour l'avantage éventuel.", "g_parrainSoi": "Vous ne pouvez pas vous parrainer vous-même.", "g_mesFilleuls": "Personnes que vous avez parrainées", "g_cheques": "Chèques cadeaux", "g_offrir": "Offrir un chèque cadeau (promesse)", "g_beneficiaire": "Nom de la personne bénéficiaire", "g_montant": "Montant affiché (€)", "g_chequeOk": "Votre chèque cadeau est créé, en attente de règlement manuel. Il deviendra utilisable une fois marqué réglé par l'association. Code :", "g_utiliserCheque": "Utiliser un chèque cadeau", "g_codeCheque": "Code du chèque cadeau", "g_montantUtiliser": "Montant à utiliser (€)", "g_chequeUtiliseOk": "Montant déduit du chèque cadeau. Solde restant :", "g_chequeInvalide": "Ce chèque cadeau est inconnu, non réglé ou son solde est insuffisant.", "g_solde": "Solde restant", "g_tables": "Réservation de tables entières", "g_placesTable": "places", "g_reserverTable": "Réserver cette table entière (promesse)", "g_tableOk": "Votre table entière est réservée en promesse, en attente de validation et de règlement manuel par l'organisateur.", "g_tablePrise": "Cette table est déjà réservée.", "g_direct": "Diffusion en direct des événements", "g_regarder": "Regarder la diffusion", "g_directNote": "La diffusion est hébergée par le service vidéo de l'organisateur : ce site affiche le lien et, pour YouTube ou Vimeo, le lecteur intégré.", "g_gestion": "Gestion (organisateur / administration)", "g_creerLot": "Créer un lot groupe", "g_creerTable": "Créer une table", "g_creerDirect": "Publier une diffusion en direct", "g_evenement": "Événement", "g_titreChamp": "Titre / nom", "g_nbBillets": "Nombre de billets du lot", "g_nbPlaces": "Nombre de places de la table", "g_prix": "Prix affiché (€, à titre d'information)", "g_lienVideo": "Lien vidéo de la diffusion (https)", "g_lienInvalide": "Le lien vidéo doit commencer par https://", "g_creeOk": "Élément créé.", "g_aucun": "Aucun élément pour le moment.", "g_mes": "Mes demandes", "g_enAttente": "En attente de règlement manuel", "g_regle": "Réglé manuellement", "g_marquerRegle": "Marquer réglé manuellement", "g_annuler": "Annuler", "g_connectez": "Connectez-vous pour continuer.", "g_suivi": "Suivi des demandes"});
+Object.assign(T.en,{"g_nav": "Groups, gift cards and live", "g_titre": "Groups, referrals, gift cards, tables and live streaming", "g_lead": "Book tickets in bulk for your group, refer your friends, give a gift card, book a whole table or watch an event live.", "g_noStripe": "Without Stripe, no payment is taken or simulated: bundles, gift cards and tables are pledges followed up manually by the association, any payment happens off-site.", "g_groupes": "Bulk tickets for groups", "g_billetsLot": "tickets per bundle", "g_reserverLot": "Book this bundle (pledge)", "g_lotOk": "Your group bundle request is recorded, awaiting organizer validation and manual settlement.", "g_nomGroupe": "Group name", "g_parrainage": "Referrals", "g_monCode": "Your referral code", "g_parrainNote": "Share your code: the referred person enters it here. Any benefit is defined and granted manually by the association, no amount is paid on this site.", "g_codeParrain": "Your referrer's code", "g_validerParrain": "Confirm the referral", "g_parrainOk": "Referral recorded. The association will contact you about any benefit.", "g_parrainSoi": "You cannot refer yourself.", "g_mesFilleuls": "People you referred", "g_cheques": "Gift cards", "g_offrir": "Give a gift card (pledge)", "g_beneficiaire": "Beneficiary's name", "g_montant": "Displayed amount (€)", "g_chequeOk": "Your gift card is created, awaiting manual settlement. It becomes usable once marked settled by the association. Code:", "g_utiliserCheque": "Use a gift card", "g_codeCheque": "Gift card code", "g_montantUtiliser": "Amount to use (€)", "g_chequeUtiliseOk": "Amount deducted from the gift card. Remaining balance:", "g_chequeInvalide": "This gift card is unknown, not settled or its balance is insufficient.", "g_solde": "Remaining balance", "g_tables": "Whole-table booking", "g_placesTable": "seats", "g_reserverTable": "Book this whole table (pledge)", "g_tableOk": "Your whole table is booked as a pledge, awaiting organizer validation and manual settlement.", "g_tablePrise": "This table is already booked.", "g_direct": "Live streaming of events", "g_regarder": "Watch the stream", "g_directNote": "The stream is hosted by the organizer's video service: this site shows the link and, for YouTube or Vimeo, the embedded player.", "g_gestion": "Management (organizer / administration)", "g_creerLot": "Create a group bundle", "g_creerTable": "Create a table", "g_creerDirect": "Publish a live stream", "g_evenement": "Event", "g_titreChamp": "Title / name", "g_nbBillets": "Tickets in the bundle", "g_nbPlaces": "Seats at the table", "g_prix": "Displayed price (€, for information)", "g_lienVideo": "Stream video link (https)", "g_lienInvalide": "The video link must start with https://", "g_creeOk": "Item created.", "g_aucun": "Nothing yet.", "g_mes": "My requests", "g_enAttente": "Awaiting manual settlement", "g_regle": "Settled manually", "g_marquerRegle": "Mark settled manually", "g_annuler": "Cancel", "g_connectez": "Please sign in to continue.", "g_suivi": "Request follow-up"});
+Object.assign(T.es,{"g_nav": "Grupos, tarjetas regalo y directo", "g_titre": "Grupos, patrocinio, tarjetas regalo, mesas y directo", "g_lead": "Reserve entradas en lote para su grupo, patrocine a sus allegados, regale una tarjeta regalo, reserve una mesa entera o siga un evento en directo.", "g_noStripe": "Sin Stripe, no se realiza ni se simula ningún pago: lotes, tarjetas regalo y mesas son promesas seguidas manualmente por la asociación, el pago se hace fuera del sitio.", "g_groupes": "Entradas en lote para grupos", "g_billetsLot": "entradas por lote", "g_reserverLot": "Reservar este lote (promesa)", "g_lotOk": "Su solicitud de lote de grupo está registrada, en espera de validación y pago manual del organizador.", "g_nomGroupe": "Nombre del grupo", "g_parrainage": "Patrocinio", "g_monCode": "Su código de patrocinio", "g_parrainNote": "Comparta su código: la persona patrocinada lo introduce aquí. La ventaja eventual la define y concede manualmente la asociación, no se paga ningún importe en este sitio.", "g_codeParrain": "Código de su padrino", "g_validerParrain": "Validar el patrocinio", "g_parrainOk": "Patrocinio registrado. La asociación le contactará para la ventaja eventual.", "g_parrainSoi": "No puede patrocinarse a sí mismo.", "g_mesFilleuls": "Personas que ha patrocinado", "g_cheques": "Tarjetas regalo", "g_offrir": "Regalar una tarjeta regalo (promesa)", "g_beneficiaire": "Nombre de la persona beneficiaria", "g_montant": "Importe mostrado (€)", "g_chequeOk": "Su tarjeta regalo está creada, en espera de pago manual. Podrá usarse cuando la asociación la marque pagada. Código:", "g_utiliserCheque": "Usar una tarjeta regalo", "g_codeCheque": "Código de la tarjeta regalo", "g_montantUtiliser": "Importe a usar (€)", "g_chequeUtiliseOk": "Importe deducido de la tarjeta regalo. Saldo restante:", "g_chequeInvalide": "Esta tarjeta regalo es desconocida, no está pagada o su saldo es insuficiente.", "g_solde": "Saldo restante", "g_tables": "Reserva de mesas enteras", "g_placesTable": "plazas", "g_reserverTable": "Reservar esta mesa entera (promesa)", "g_tableOk": "Su mesa entera está reservada en promesa, en espera de validación y pago manual del organizador.", "g_tablePrise": "Esta mesa ya está reservada.", "g_direct": "Emisión en directo de los eventos", "g_regarder": "Ver la emisión", "g_directNote": "La emisión la aloja el servicio de vídeo del organizador: este sitio muestra el enlace y, para YouTube o Vimeo, el reproductor integrado.", "g_gestion": "Gestión (organizador / administración)", "g_creerLot": "Crear un lote de grupo", "g_creerTable": "Crear una mesa", "g_creerDirect": "Publicar una emisión en directo", "g_evenement": "Evento", "g_titreChamp": "Título / nombre", "g_nbBillets": "Número de entradas del lote", "g_nbPlaces": "Número de plazas de la mesa", "g_prix": "Precio mostrado (€, a título informativo)", "g_lienVideo": "Enlace de vídeo de la emisión (https)", "g_lienInvalide": "El enlace de vídeo debe empezar por https://", "g_creeOk": "Elemento creado.", "g_aucun": "Nada por ahora.", "g_mes": "Mis solicitudes", "g_enAttente": "En espera de pago manual", "g_regle": "Pagado manualmente", "g_marquerRegle": "Marcar pagado manualmente", "g_annuler": "Cancelar", "g_connectez": "Inicie sesión para continuar.", "g_suivi": "Seguimiento de solicitudes"});
+Object.assign(T.de,{"g_nav": "Gruppen, Geschenkkarten und Livestream", "g_titre": "Gruppen, Empfehlungen, Geschenkkarten, Tische und Livestream", "g_lead": "Buchen Sie Tickets im Paket für Ihre Gruppe, empfehlen Sie Freunde, verschenken Sie eine Geschenkkarte, reservieren Sie einen ganzen Tisch oder verfolgen Sie eine Veranstaltung live.", "g_noStripe": "Ohne Stripe wird keine Zahlung durchgeführt oder simuliert: Pakete, Geschenkkarten und Tische sind Versprechen, die der Verein manuell nachverfolgt, die Zahlung erfolgt außerhalb der Website.", "g_groupes": "Ticketpakete für Gruppen", "g_billetsLot": "Tickets pro Paket", "g_reserverLot": "Dieses Paket reservieren (Versprechen)", "g_lotOk": "Ihre Gruppenpaket-Anfrage ist gespeichert und wartet auf Bestätigung und manuelle Zahlung beim Veranstalter.", "g_nomGroupe": "Gruppenname", "g_parrainage": "Empfehlungen", "g_monCode": "Ihr Empfehlungscode", "g_parrainNote": "Teilen Sie Ihren Code: Die empfohlene Person gibt ihn hier ein. Ein etwaiger Vorteil wird vom Verein festgelegt und manuell gewährt, auf dieser Website wird kein Betrag ausgezahlt.", "g_codeParrain": "Code Ihres Empfehlers", "g_validerParrain": "Empfehlung bestätigen", "g_parrainOk": "Empfehlung gespeichert. Der Verein meldet sich wegen eines etwaigen Vorteils bei Ihnen.", "g_parrainSoi": "Sie können sich nicht selbst empfehlen.", "g_mesFilleuls": "Von Ihnen empfohlene Personen", "g_cheques": "Geschenkkarten", "g_offrir": "Eine Geschenkkarte verschenken (Versprechen)", "g_beneficiaire": "Name der beschenkten Person", "g_montant": "Angezeigter Betrag (€)", "g_chequeOk": "Ihre Geschenkkarte ist erstellt und wartet auf manuelle Zahlung. Sie wird nutzbar, sobald der Verein sie als bezahlt markiert. Code:", "g_utiliserCheque": "Eine Geschenkkarte nutzen", "g_codeCheque": "Code der Geschenkkarte", "g_montantUtiliser": "Zu nutzender Betrag (€)", "g_chequeUtiliseOk": "Betrag von der Geschenkkarte abgezogen. Restguthaben:", "g_chequeInvalide": "Diese Geschenkkarte ist unbekannt, nicht bezahlt oder ihr Guthaben reicht nicht aus.", "g_solde": "Restguthaben", "g_tables": "Reservierung ganzer Tische", "g_placesTable": "Plätze", "g_reserverTable": "Diesen ganzen Tisch reservieren (Versprechen)", "g_tableOk": "Ihr ganzer Tisch ist als Versprechen reserviert und wartet auf Bestätigung und manuelle Zahlung beim Veranstalter.", "g_tablePrise": "Dieser Tisch ist bereits reserviert.", "g_direct": "Livestream der Veranstaltungen", "g_regarder": "Stream ansehen", "g_directNote": "Der Stream wird vom Videodienst des Veranstalters gehostet: Diese Website zeigt den Link und für YouTube oder Vimeo den eingebetteten Player.", "g_gestion": "Verwaltung (Veranstalter / Administration)", "g_creerLot": "Gruppenpaket erstellen", "g_creerTable": "Tisch erstellen", "g_creerDirect": "Livestream veröffentlichen", "g_evenement": "Veranstaltung", "g_titreChamp": "Titel / Name", "g_nbBillets": "Tickets im Paket", "g_nbPlaces": "Plätze am Tisch", "g_prix": "Angezeigter Preis (€, zur Information)", "g_lienVideo": "Videolink des Streams (https)", "g_lienInvalide": "Der Videolink muss mit https:// beginnen.", "g_creeOk": "Element erstellt.", "g_aucun": "Noch nichts.", "g_mes": "Meine Anfragen", "g_enAttente": "Wartet auf manuelle Zahlung", "g_regle": "Manuell bezahlt", "g_marquerRegle": "Als manuell bezahlt markieren", "g_annuler": "Abbrechen", "g_connectez": "Bitte melden Sie sich an, um fortzufahren.", "g_suivi": "Nachverfolgung der Anfragen"});
+state.lotsGroupes=[];state.commandesGroupes=[];state.tables=[];state.reservationsTables=[];
+state.chequesCadeaux=[];state.parrainages=[];state.diffusions=[];state.plusLoaded=false;
+function plusCode(prefix){return prefix+Math.random().toString(36).slice(2,8).toUpperCase();}
+function plusSave(coll,data,arr,okMsg){
+  data.creeLe=new Date().toISOString();data.statut=data.statut||"en attente de règlement";
+  if(isRealDb()){db.collection(coll).add(data).then(function(ref){
+    arr.unshift(Object.assign({id:ref.id},data));state.msg={type:"ok",text:okMsg};render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});return;}
+  arr.unshift(Object.assign({id:"loc-"+Date.now().toString(36)+Math.floor(Math.random()*999)},data));
+  state.msg={type:"ok",text:okMsg};render();
+}
+function loadPlusData(){
+  if(state.plusLoaded||!db)return;state.plusLoaded=true;
+  [["lotsGroupes",state.lotsGroupes],["tablesBilletterie",state.tables],
+   ["diffusionsDirect",state.diffusions]].forEach(function(p){
+    db.collection(p[0]).get().then(function(snap){
+      mergeById(p[1],snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}));render();
+    }).catch(function(){});});
+  if(!state.user)return;
+  var uid=state.user.id,mgr=isAdmin(state.user)||isAssoc(state.user);
+  [["commandesGroupes",state.commandesGroupes],["reservationsTables",state.reservationsTables],
+   ["chequesCadeaux",state.chequesCadeaux],["parrainages",state.parrainages]].forEach(function(p){
+    var q=mgr?(isAdmin(state.user)?db.collection(p[0]).get()
+      :db.collection(p[0]).where("organisateurId","==",uid).get())
+      :db.collection(p[0]).where("userId","==",uid).get();
+    q.then(function(snap){mergeById(p[1],snap.docs.map(function(d){
+      return Object.assign({id:d.id},d.data());}));render();}).catch(function(){});});
+  db.collection("parrainages").where("parrainId","==",uid).get().then(function(snap){
+    mergeById(state.parrainages,snap.docs.map(function(d){
+      return Object.assign({id:d.id},d.data());}));render();}).catch(function(){});
+}
+function monCodeParrain(){
+  if(!state.user)return "";
+  var h=0,id=String(state.user.id);
+  for(var i=0;i<id.length;i++)h=(h*31+id.charCodeAt(i))>>>0;
+  return "GA-PAR-"+(h.toString(36).toUpperCase()+"000000").slice(0,6);
+}
+function reserverLot(e,lotId){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("g_connectez")};render();return false;}
+  var lot=state.lotsGroupes.filter(function(x){return x.id===lotId;})[0];if(!lot)return false;
+  var ev=findEvent(lot.evenementId);
+  plusSave("commandesGroupes",{userId:state.user.id,clientNom:displayName(state.user),
+    nomGroupe:e.target.nomGroupe.value.trim(),lotId:lot.id,lotTitre:lot.titre,
+    evenementId:lot.evenementId||"",evenementTitre:ev?loc(ev.titre):(lot.evenementTitre||""),
+    nbBillets:Number(lot.nbBillets||0),prixAffiche:Number(lot.prixAffiche||0),
+    organisateurId:lot.organisateurId||"",organisateurNom:lot.organisateurNom||""},
+    state.commandesGroupes,t("g_lotOk"));return false;
+}
+function validerParrainage(e){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("g_connectez")};render();return false;}
+  var code=e.target.code.value.trim().toUpperCase();
+  if(code===monCodeParrain()){state.msg={type:"bad",text:t("g_parrainSoi")};render();return false;}
+  plusSave("parrainages",{userId:state.user.id,filleulNom:displayName(state.user),
+    codeParrain:code,parrainId:"",organisateurId:"",organisateurNom:"Global Alliance"},
+    state.parrainages,t("g_parrainOk"));return false;
+}
+function offrirCheque(e){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("g_connectez")};render();return false;}
+  var montant=Math.max(1,parseFloat(e.target.montant.value)||0);
+  var code=plusCode("GA-CADEAU-");
+  plusSave("chequesCadeaux",{userId:state.user.id,acheteurNom:displayName(state.user),
+    beneficiaireNom:e.target.beneficiaire.value.trim(),code:code,
+    montant:montant,soldeRestant:montant,organisateurId:"",organisateurNom:"Global Alliance"},
+    state.chequesCadeaux,t("g_chequeOk")+" "+code);return false;
+}
+function utiliserCheque(e){
+  e.preventDefault();if(!state.user){state.msg={type:"warn",text:t("g_connectez")};render();return false;}
+  var code=e.target.code.value.trim().toUpperCase();
+  var montant=Math.max(0.01,parseFloat(e.target.montant.value)||0);
+  var apply=function(ch){
+    if(!ch||ch.statut!=="réglé manuellement"||Number(ch.soldeRestant||0)<montant){
+      state.msg={type:"bad",text:t("g_chequeInvalide")};render();return;}
+    ch.soldeRestant=Math.round((Number(ch.soldeRestant)-montant)*100)/100;
+    if(isRealDb()&&String(ch.id).indexOf("loc-")!==0)
+      db.collection("chequesCadeaux").doc(ch.id).update({soldeRestant:ch.soldeRestant}).catch(function(){});
+    state.msg={type:"ok",text:t("g_chequeUtiliseOk")+" "+fmtPrice(ch.soldeRestant)};render();};
+  var local=state.chequesCadeaux.filter(function(x){return x.code===code;})[0];
+  if(local||!isRealDb()){apply(local);return false;}
+  db.collection("chequesCadeaux").where("code","==",code).limit(1).get().then(function(snap){
+    if(snap.empty){apply(null);return;}
+    var d=snap.docs[0],ch=Object.assign({id:d.id},d.data());
+    mergeById(state.chequesCadeaux,[ch]);apply(ch);
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  return false;
+}
+function reserverTable(tableId){
+  if(!state.user){state.msg={type:"warn",text:t("g_connectez")};render();return;}
+  var tb=state.tables.filter(function(x){return x.id===tableId;})[0];if(!tb)return;
+  if(tb.reservee){state.msg={type:"bad",text:t("g_tablePrise")};render();return;}
+  tb.reservee=true;tb.reserveePar=displayName(state.user);
+  if(isRealDb()&&String(tb.id).indexOf("loc-")!==0)
+    db.collection("tablesBilletterie").doc(tb.id)
+      .update({reservee:true,reserveePar:tb.reserveePar}).catch(function(){});
+  var ev=findEvent(tb.evenementId);
+  plusSave("reservationsTables",{userId:state.user.id,clientNom:displayName(state.user),
+    tableId:tb.id,tableNom:tb.titre,evenementId:tb.evenementId||"",
+    evenementTitre:ev?loc(ev.titre):(tb.evenementTitre||""),
+    nbPlaces:Number(tb.nbPlaces||0),prixAffiche:Number(tb.prixAffiche||0),
+    organisateurId:tb.organisateurId||"",organisateurNom:tb.organisateurNom||""},
+    state.reservationsTables,t("g_tableOk"));
+}
+function statutPlus(coll,arr,id,statut){
+  var item=arr.filter(function(x){return x.id===id;})[0];if(!item)return;
+  item.statut=statut;
+  if(isRealDb()&&String(id).indexOf("loc-")!==0)
+    db.collection(coll).doc(id).update({statut:statut}).catch(function(){});
+  render();
+}
+function creerPlus(e,kind){
+  e.preventDefault();if(!state.user)return false;
+  var f=e.target,ev=findEvent(f.evenement.value);
+  var base={titre:f.titre.value.trim(),actif:true,
+    evenementId:f.evenement.value,evenementTitre:ev?loc(ev.titre):"",
+    organisateurId:state.user.id,
+    organisateurNom:isAssoc(state.user)?(state.user.nomAssociation||displayName(state.user)):"Global Alliance",
+    creeLe:new Date().toISOString()};
+  var map={lot:["lotsGroupes",state.lotsGroupes],table:["tablesBilletterie",state.tables],
+    direct:["diffusionsDirect",state.diffusions]};
+  if(kind==="lot"){base.nbBillets=Math.max(2,parseInt(f.extra.value,10)||10);
+    base.prixAffiche=parseFloat(f.prix.value)||0;}
+  if(kind==="table"){base.nbPlaces=Math.max(2,parseInt(f.extra.value,10)||8);
+    base.prixAffiche=parseFloat(f.prix.value)||0;base.reservee=false;}
+  if(kind==="direct"){base.lienVideo=f.extra.value.trim();
+    if(!/^https:\/\//.test(base.lienVideo)){
+      state.msg={type:"bad",text:t("g_lienInvalide")};render();return false;}}
+  var coll=map[kind][0],arr=map[kind][1];
+  if(isRealDb()){db.collection(coll).add(base).then(function(ref){
+    arr.unshift(Object.assign({id:ref.id},base));
+    state.msg={type:"ok",text:t("g_creeOk")};render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});}
+  else{arr.unshift(Object.assign({id:"loc-"+Date.now().toString(36)},base));
+    state.msg={type:"ok",text:t("g_creeOk")};render();}
+  return false;
+}
+function embedDirect(lien){
+  var m=String(lien||"").match(/(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([\w-]{6,})/);
+  if(m)return "https://www.youtube-nocookie.com/embed/"+m[1];
+  m=String(lien||"").match(/vimeo\.com\/(\d+)/);
+  if(m)return "https://player.vimeo.com/video/"+m[1];
+  return "";
+}
+function statutLabelG(s){return s==="réglé manuellement"?t("g_regle")
+  :(s==="annulé"?t("g_annuler"):t("g_enAttente"));}
+function mesDemandesHtml(){
+  if(!state.user)return "";
+  var rows=[];
+  function add(arr,label,extra){arr.filter(function(x){return x.userId===state.user.id;})
+    .forEach(function(x){rows.push("<li><span>"+esc(label)+" — "+esc(extra(x))+"</span><strong>"
+      +esc(statutLabelG(x.statut))+"</strong></li>");});}
+  add(state.commandesGroupes,t("g_groupes"),function(x){return (x.lotTitre||"")+" · "+(x.evenementTitre||"");});
+  add(state.reservationsTables,t("g_tables"),function(x){return (x.tableNom||"")+" · "+(x.evenementTitre||"");});
+  add(state.chequesCadeaux,t("g_cheques"),function(x){return (x.code||"")+" · "+t("g_solde")+" "+fmtPrice(Number(x.soldeRestant||0));});
+  var filleuls=state.parrainages.filter(function(x){return x.codeParrain===monCodeParrain();});
+  return '<div class="panel"><h2>'+esc(t("g_mes"))+'</h2>'
+    +(rows.length?'<ul class="cats">'+rows.join("")+"</ul>":"<p>"+esc(t("g_aucun"))+"</p>")
+    +"<h3>"+esc(t("g_mesFilleuls"))+" ("+filleuls.length+")</h3>"
+    +(filleuls.length?'<ul class="cats">'+filleuls.map(function(x){
+      return "<li><span>"+esc(x.filleulNom||"")+"</span></li>";}).join("")+"</ul>"
+      :"<p>"+esc(t("g_aucun"))+"</p>")+"</div>";
+}
+function gestionPlusHtml(){
+  if(!(isAdmin(state.user)||isAssoc(state.user)))return "";
+  var evOptions=visibleEvents().map(function(ev){
+    return '<option value="'+esc(ev.id)+'">'+esc(loc(ev.titre))+"</option>";}).join("");
+  function form(kind,label,extraLabel,extraType,withPrice){
+    return '<form class="panel" onsubmit="return creerPlus(event,\''+kind+'\')">'
+    +"<h3>"+esc(label)+"</h3>"
+    +'<label>'+esc(t("g_evenement"))+'<select name="evenement">'+evOptions+"</select></label>"
+    +'<label>'+esc(t("g_titreChamp"))+'<input name="titre" required></label>'
+    +(withPrice?'<label>'+esc(t("g_prix"))+'<input name="prix" type="number" min="0" step="0.01" value="0"></label>':"")
+    +'<label>'+esc(extraLabel)+'<input name="extra" type="'+extraType+'" required></label>'
+    +'<button type="submit" class="btn gold">'+esc(label)+"</button></form>";}
+  function suivi(arr,coll,arrName,label,extra){
+    var rows=arr.map(function(x){
+      return "<li><span>"+esc(extra(x))+" — "+esc(statutLabelG(x.statut))+"</span>"
+      +(x.statut!=="réglé manuellement"
+        ?'<button type="button" class="btn" onclick="statutPlus(\''+coll+"',state."+arrName
+          +",'"+x.id+"','réglé manuellement')\">"+esc(t("g_marquerRegle"))+"</button>":"")
+      +"</li>";}).join("");
+    return '<div class="panel"><h3>'+esc(label)+"</h3>"
+      +(rows?'<ul class="cats">'+rows+"</ul>":"<p>"+esc(t("g_aucun"))+"</p>")+"</div>";}
+  return "<h2>"+esc(t("g_gestion"))+"</h2>"
+    +form("lot",t("g_creerLot"),t("g_nbBillets"),"number",true)
+    +form("table",t("g_creerTable"),t("g_nbPlaces"),"number",true)
+    +form("direct",t("g_creerDirect"),t("g_lienVideo"),"url",false)
+    +"<h3>"+esc(t("g_suivi"))+"</h3>"
+    +suivi(state.commandesGroupes,"commandesGroupes","commandesGroupes",t("g_groupes"),
+      function(x){return (x.clientNom||"")+" · "+(x.nomGroupe||"")+" · "+(x.lotTitre||"");})
+    +suivi(state.reservationsTables,"reservationsTables","reservationsTables",t("g_tables"),
+      function(x){return (x.clientNom||"")+" · "+(x.tableNom||"")+" · "+(x.evenementTitre||"");})
+    +suivi(state.chequesCadeaux,"chequesCadeaux","chequesCadeaux",t("g_cheques"),
+      function(x){return (x.code||"")+" · "+(x.beneficiaireNom||"")+" · "+fmtPrice(Number(x.montant||0));})
+    +suivi(state.parrainages,"parrainages","parrainages",t("g_parrainage"),
+      function(x){return (x.filleulNom||"")+" · "+(x.codeParrain||"");});
+}
+function plusHtml(){
+  loadPlusData();
+  var lots=state.lotsGroupes.filter(function(x){return x.actif!==false;});
+  var tables=state.tables.filter(function(x){return x.actif!==false;});
+  var diffusions=state.diffusions.filter(function(x){return x.actif!==false;});
+  return '<h1 class="page">'+esc(t("g_titre"))+'</h1><p class="lead">'+esc(t("g_lead"))+"</p>"
+  +bannerHtml()+msgHtml()
+  +'<p class="msg warn">'+esc(t("g_noStripe"))+"</p>"
+  +"<h2>"+esc(t("g_groupes"))+"</h2>"
+  +(lots.length?'<div class="grid">'+lots.map(function(lot){
+      return '<article class="card"><h3>'+esc(lot.titre)+"</h3>"
+      +'<p class="hint"><strong>'+esc(lot.evenementTitre||"")+"</strong></p>"
+      +"<p>"+esc(String(Number(lot.nbBillets||0)))+" "+esc(t("g_billetsLot"))
+      +" · <strong>"+esc(fmtPrice(Number(lot.prixAffiche||0)))+"</strong></p>"
+      +'<form onsubmit="return reserverLot(event,\''+lot.id+'\')">'
+      +'<label>'+esc(t("g_nomGroupe"))+'<input name="nomGroupe" required></label>'
+      +'<button type="submit" class="btn gold">'+esc(t("g_reserverLot"))+"</button></form></article>";
+    }).join("")+"</div>":'<div class="panel"><p>'+esc(t("g_aucun"))+"</p></div>")
+  +"<h2>"+esc(t("g_tables"))+"</h2>"
+  +(tables.length?'<div class="grid">'+tables.map(function(tb){
+      return '<article class="card"><h3>'+esc(tb.titre)+"</h3>"
+      +'<p class="hint"><strong>'+esc(tb.evenementTitre||"")+"</strong></p>"
+      +"<p>"+esc(String(Number(tb.nbPlaces||0)))+" "+esc(t("g_placesTable"))
+      +" · <strong>"+esc(fmtPrice(Number(tb.prixAffiche||0)))+"</strong></p>"
+      +(tb.reservee?'<p class="msg warn">'+esc(t("g_tablePrise"))+"</p>"
+        :'<button type="button" class="btn gold" onclick="reserverTable(\''+tb.id+'\')">'
+          +esc(t("g_reserverTable"))+"</button>")
+      +"</article>";}).join("")+"</div>"
+    :'<div class="panel"><p>'+esc(t("g_aucun"))+"</p></div>")
+  +"<h2>"+esc(t("g_parrainage"))+"</h2>"
+  +'<div class="panel"><p>'+esc(t("g_parrainNote"))+"</p>"
+  +(state.user?'<p><strong>'+esc(t("g_monCode"))+" : "+esc(monCodeParrain())+"</strong></p>":"")
+  +'<form onsubmit="return validerParrainage(event)">'
+  +'<label>'+esc(t("g_codeParrain"))+'<input name="code" required></label>'
+  +'<button type="submit" class="btn gold">'+esc(t("g_validerParrain"))+"</button></form></div>"
+  +"<h2>"+esc(t("g_cheques"))+"</h2>"
+  +'<div class="panel"><form onsubmit="return offrirCheque(event)">'
+  +'<label>'+esc(t("g_beneficiaire"))+'<input name="beneficiaire" required></label>'
+  +'<label>'+esc(t("g_montant"))+'<input name="montant" type="number" min="1" step="1" value="20" required></label>'
+  +'<button type="submit" class="btn gold">'+esc(t("g_offrir"))+"</button></form>"
+  +'<form onsubmit="return utiliserCheque(event)">'
+  +'<label>'+esc(t("g_codeCheque"))+'<input name="code" required></label>'
+  +'<label>'+esc(t("g_montantUtiliser"))+'<input name="montant" type="number" min="0.01" step="0.01" required></label>'
+  +'<button type="submit" class="btn">'+esc(t("g_utiliserCheque"))+"</button></form></div>"
+  +"<h2>"+esc(t("g_direct"))+"</h2>"
+  +'<p class="hint">'+esc(t("g_directNote"))+"</p>"
+  +(diffusions.length?'<div class="grid">'+diffusions.map(function(d){
+      var embed=embedDirect(d.lienVideo);
+      return '<article class="card"><h3>'+esc(d.titre)+"</h3>"
+      +'<p class="hint"><strong>'+esc(d.evenementTitre||"")+"</strong></p>"
+      +(embed?'<div style="aspect-ratio:16/9"><iframe src="'+esc(embed)
+          +'" title="'+esc(d.titre)+'" style="width:100%;height:100%;border:0" '
+          +'allowfullscreen loading="lazy"></iframe></div>':"")
+      +'<p><a class="btn gold" href="'+esc(d.lienVideo)+'" target="_blank" rel="noopener noreferrer">'
+      +esc(t("g_regarder"))+"</a></p></article>";}).join("")+"</div>"
+    :'<div class="panel"><p>'+esc(t("g_aucun"))+"</p></div>")
+  +mesDemandesHtml()+gestionPlusHtml();
 }
 
 </script>
