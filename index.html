@@ -143,6 +143,23 @@ input[type=color]{padding:4px;height:44px}
 .catpanel.selectedcat{outline:3px solid var(--gold);outline-offset:2px}
 .planpreview{margin-top:14px}
 .templategrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:18px}
+
+/* Codes promo, liste d'attente, transfert, scan, stats */
+.promorow{display:grid;grid-template-columns:1.2fr .9fr .7fr .7fr 1fr 1fr auto auto;gap:10px;align-items:end;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:14px}
+@media(max-width:1000px){.promorow{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.promorow{grid-template-columns:1fr}}
+.promoapply{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.promoapply label{flex:1 1 160px}
+.statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:16px;margin-bottom:22px}
+.statcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.statcard dl{display:grid;grid-template-columns:1fr auto;gap:5px 14px;margin:12px 0 0;font-size:14.5px}
+.statcard dt{color:var(--muted)}.statcard dd{margin:0;font-weight:700;text-align:right}
+.fillbar{height:10px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);overflow:hidden;margin-top:12px}
+.fillbar span{display:block;height:100%;background:var(--gold)}
+.scanbox{margin:14px 0;display:grid;gap:10px;justify-items:start}
+.scanbox video{width:min(420px,100%);aspect-ratio:4/3;object-fit:cover;background:#000;border-radius:12px;border:1px solid var(--line)}
+.status.Transféré{color:var(--muted)}.status.Transfert{color:var(--warn)}
+.codebig{font-size:20px;font-weight:800;letter-spacing:.08em;background:var(--gold2);border:1px dashed var(--gold);border-radius:10px;padding:10px 14px;display:inline-block;word-break:break-all}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
@@ -242,6 +259,118 @@ input[type=color]{padding:4px;height:44px}
      }
    (Adapter le chemin users/admin si la fonction isAdmin() des règles
    existantes porte un autre nom : réutiliser celle déjà publiée.)
+   --- Ajouts : codes promo, liste d'attente, transfert, scan, stats ---
+     codesPromo { evenementId, organisateurId, code, type:"pourcent"|"montant",
+                  valeur, limite (0 = illimité), utilisations,
+                  debut, fin (ISO ou ""), actif, creeLe }
+                  Id du document = evenementId + "__" + CODE (majuscules) :
+                  un participant ne peut lire que le code qu'il connaît
+                  déjà (get unitaire), jamais lister les codes.
+     listeAttente { userId, titulaireNom, emailNotification (opt-in, jamais
+                  affiché publiquement), evenementId, evenementTitre,
+                  categorieId, categorie, organisateurId, quantite,
+                  statut:"en attente"|"reserve"|"annule", emailEnvoye,
+                  creeLe }   (données privées : propriétaire, organisateur,
+                  admin/contrôle uniquement)
+     fileAttente  { userId, evenementId, categorieId, organisateurId,
+                  statut:"en attente"|"notifie"|"reserve"|"annule",
+                  creeLe, notifieLe }  (même id que listeAttente ; aucune
+                  donnée personnelle : sert à calculer la position et à
+                  marquer « notifié » quand une place se libère, par le
+                  compte qui annule son billet)
+     transferts   { billetId, fromUserId, fromNom, evenementId,
+                  evenementTitre, evenementDate, evenementLieu, categorie,
+                  categorieId, quantite, numero (ancien), zoneNom,
+                  siegeIds, siegeLabel, organisateurId, exemple,
+                  prixFinal, codePromo, destinataireEmail,
+                  statut:"en attente"|"accepte"|"annule", toUserId, creeLe }
+                  Id du document = code de transfert (8 caractères) :
+                  lecture unitaire par tout compte connecté connaissant
+                  le code, pas de listage.
+     billets      champs ajoutés : prixUnitaire, prixFinal (total après
+                  réduction éventuelle, affiché sans encaissement),
+                  codePromo, reduction ; statuts ajoutés :
+                  "Transfert en cours" (refusé au contrôle, code émis) et
+                  "Transféré" (ancien billet invalidé après acceptation,
+                  le destinataire reçoit un nouveau billet/numéro).
+   RÈGLES FIRESTORE À PUBLIER pour ces ajouts (à ajouter aux règles
+   existantes ; isAdmin()/isControle() = fonctions déjà publiées, sinon
+   get(/databases/$(database)/documents/users/$(request.auth.uid)).data) :
+     match /codesPromo/{id} {
+       allow get: if request.auth != null;
+       allow list: if request.auth != null && (isAdmin()
+         || resource.data.organisateurId == request.auth.uid);
+       allow create, delete: if request.auth != null && (isAdmin()
+         || request.resource.data.organisateurId == request.auth.uid
+         || resource.data.organisateurId == request.auth.uid);
+       // Organisateur/admin : tout. Participant : uniquement
+       // utilisations +1 (réservation) ou -1 (annulation), rien d'autre.
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.organisateurId == request.auth.uid
+         || (request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['utilisations'])
+             && (request.resource.data.utilisations == resource.data.utilisations + 1
+                 || request.resource.data.utilisations == resource.data.utilisations - 1)));
+     }
+     match /listeAttente/{id} {
+       allow get, list: if request.auth != null && (isAdmin() || isControle()
+         || resource.data.userId == request.auth.uid
+         || resource.data.organisateurId == request.auth.uid);
+       allow create: if request.auth != null
+         && request.resource.data.userId == request.auth.uid;
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.userId == request.auth.uid
+         || resource.data.organisateurId == request.auth.uid);
+       allow delete: if request.auth != null && (isAdmin()
+         || resource.data.userId == request.auth.uid);
+     }
+     match /fileAttente/{id} {
+       allow get, list: if request.auth != null;
+       allow create: if request.auth != null
+         && request.resource.data.userId == request.auth.uid;
+       // Propriétaire : tout. Autre compte connecté (annulation qui
+       // libère une place) : uniquement en attente -> notifie.
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.userId == request.auth.uid
+         || (resource.data.statut == 'en attente'
+             && request.resource.data.statut == 'notifie'
+             && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['statut','notifieLe'])));
+       allow delete: if request.auth != null && (isAdmin()
+         || resource.data.userId == request.auth.uid);
+     }
+     match /transferts/{code} {
+       allow get: if request.auth != null;
+       allow list: if request.auth != null && (isAdmin()
+         || resource.data.fromUserId == request.auth.uid);
+       allow create: if request.auth != null
+         && request.resource.data.fromUserId == request.auth.uid;
+       // Expéditeur : annuler. Destinataire : accepter (statut/toUserId/toNom).
+       allow update: if request.auth != null && (isAdmin()
+         || resource.data.fromUserId == request.auth.uid
+         || (resource.data.statut == 'en attente'
+             && request.resource.data.statut == 'accepte'
+             && request.resource.data.toUserId == request.auth.uid
+             && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['statut','toUserId','toNom','accepteLe'])));
+       allow delete: if false;
+     }
+     // billets : transitions supplémentaires à autoriser dans les règles
+     // existantes, en plus de Réservé -> Annulé (propriétaire) et
+     // Réservé -> Entré (contrôle) :
+     // - propriétaire : Réservé -> Transfert en cours (+ transfertCode),
+     //   Transfert en cours -> Réservé (annulation du transfert) ;
+     // - destinataire : Transfert en cours -> Transféré, uniquement si
+     //   get(/databases/$(database)/documents/transferts/$(resource.data.transfertCode)).data.statut == 'accepte'
+     //   et .toUserId == request.auth.uid, diff limité à ['statut'].
+   E-mail « place libérée » : l'adresse opt-in de la liste d'attente
+   n'est lisible que par l'organisateur/admin ; l'e-mail EmailJS part
+   donc depuis leur navigateur (automatiquement à l'ouverture de leur
+   espace, ou via le bouton dans Participants ; à défaut, depuis le
+   navigateur de la personne prévenue quand elle ouvre son compte),
+   tandis que la
+   notification dans le compte du participant est immédiate dès
+   l'annulation qui libère la place. Aucun envoi n'est simulé.
    Stripe : aucun encaissement n'est simulé. Si une catégorie a un prix
    supérieur à 0 ET un lien de paiement Stripe renseigné par
    l'administration, le bouton « Payer » redirige vers ce lien.
@@ -409,6 +538,10 @@ Object.assign(T.fr,{tabEmails:"E-mails",emailConfigT:"Configuration des e-mails 
 Object.assign(T.en,{tabEmails:"Emails",emailConfigT:"Email configuration (EmailJS)",emailLead:"Emails are sent via EmailJS, a sending service that works from the browser, with no server. While the three fields below are empty, no email is sent or simulated: the ticket stays available under “My tickets”. Once the configuration is filled in, an email is sent to the participant when their booking is confirmed, when their ticket is cancelled, and when they request a reminder from “My tickets” — only if they added a notification email to their profile.",emailServiceId:"EmailJS Service ID",emailTemplateId:"EmailJS Template ID",emailPublicKey:"EmailJS public key",emailTemplateNote:"In the EmailJS template, put {{to_email}} as the recipient, {{sujet}} as the subject and {{message}} as the body. The link to “My tickets” is already in the message; the {{nom}}, {{evenement}} and {{numero}} variables are also available.",emailSaveConfig:"Save configuration",emailTestBtn:"Send a test email to Global Alliance",emailConfigSaved:"Email configuration saved.",emailFillFirst:"First fill in the three EmailJS fields, then save the configuration.",emailTestSent:"Test email sent. Check the association.globalalliance@gmail.com inbox.",emailTestFail:"The test email could not be sent: check the three EmailJS values.",emailTextsT:"Texts of the emails sent",notifEmail:"Notification email (optional)",notifEmailHint:"Optional: this address is used only to send you the confirmation, cancellation and reminder for your tickets. It is never displayed publicly. Leave the field empty to receive no email.",notifEmailSave:"Save my notification email",notifEmailSaved:"Notification email saved: your booking confirmations will be sent to this address.",notifEmailRemoved:"Notification email removed: you will no longer receive confirmation emails.",reminderBtn:"Receive a reminder by email",emailSentNote:"An email has just been sent to your notification address.",emailNoAddress:"Add a notification email under “My account” to receive your confirmations by email.",emailNotConfigured:"Confirmation emails are not yet enabled by the administration: your ticket stays available under “My tickets”.",emailSendFail:"The email could not be sent, but your ticket remains valid under “My tickets”."});
 Object.assign(T.es,{tabEmails:"Correos electrónicos",emailConfigT:"Configuración de correos (EmailJS)",emailLead:"Los correos se envían mediante EmailJS, un servicio de envío que funciona desde el navegador, sin servidor. Mientras los tres campos siguientes estén vacíos, no se envía ni se simula ningún correo: la entrada sigue disponible en «Mis entradas». Una vez completada la configuración, se envía un correo al participante al confirmarse su reserva, al cancelarse su entrada y cuando solicita un recordatorio desde «Mis entradas», solo si añadió un correo de notificación a su perfil.",emailServiceId:"Service ID de EmailJS",emailTemplateId:"Template ID de EmailJS",emailPublicKey:"Clave pública de EmailJS",emailTemplateNote:"En la plantilla de EmailJS, ponga {{to_email}} como destinatario, {{sujet}} como asunto y {{message}} como cuerpo. El enlace a «Mis entradas» ya está en el mensaje; las variables {{nom}}, {{evenement}} y {{numero}} también están disponibles.",emailSaveConfig:"Guardar la configuración",emailTestBtn:"Enviar un correo de prueba a Global Alliance",emailConfigSaved:"Configuración de correos guardada.",emailFillFirst:"Rellene primero los tres campos de EmailJS y guarde la configuración.",emailTestSent:"Correo de prueba enviado. Compruebe la bandeja association.globalalliance@gmail.com.",emailTestFail:"No se pudo enviar el correo de prueba: compruebe los tres valores de EmailJS.",emailTextsT:"Textos de los correos enviados",notifEmail:"Correo de notificación (opcional)",notifEmailHint:"Opcional: esta dirección se utiliza únicamente para enviarle la confirmación, la cancelación y el recordatorio de sus entradas. Nunca se muestra públicamente. Deje el campo vacío para no recibir ningún correo.",notifEmailSave:"Guardar mi correo de notificación",notifEmailSaved:"Correo de notificación guardado: sus confirmaciones de reserva se enviarán a esta dirección.",notifEmailRemoved:"Correo de notificación eliminado: ya no recibirá correos de confirmación.",reminderBtn:"Recibir un recordatorio por correo",emailSentNote:"Se acaba de enviar un correo a su dirección de notificación.",emailNoAddress:"Añada un correo de notificación en «Mi cuenta» para recibir sus confirmaciones por correo.",emailNotConfigured:"La administración aún no ha activado los correos de confirmación: su entrada sigue disponible en «Mis entradas».",emailSendFail:"No se pudo enviar el correo, pero su entrada sigue siendo válida en «Mis entradas»."});
 Object.assign(T.de,{tabEmails:"E-Mails",emailConfigT:"E-Mail-Konfiguration (EmailJS)",emailLead:"E-Mails werden über EmailJS versendet, einen Versanddienst, der aus dem Browser funktioniert, ohne Server. Solange die drei Felder unten leer sind, wird keine E-Mail gesendet oder simuliert: Das Ticket bleibt unter „Meine Tickets“ verfügbar. Ist die Konfiguration ausgefüllt, erhält der Teilnehmer eine E-Mail bei der Bestätigung seiner Reservierung, bei der Stornierung seines Tickets und wenn er unter „Meine Tickets“ eine Erinnerung anfordert — nur, wenn er eine Benachrichtigungs-E-Mail in seinem Profil hinterlegt hat.",emailServiceId:"EmailJS Service ID",emailTemplateId:"EmailJS Template ID",emailPublicKey:"Öffentlicher EmailJS-Schlüssel",emailTemplateNote:"Setzen Sie in der EmailJS-Vorlage {{to_email}} als Empfänger, {{sujet}} als Betreff und {{message}} als Text. Der Link zu „Meine Tickets“ steht bereits in der Nachricht; die Variablen {{nom}}, {{evenement}} und {{numero}} stehen ebenfalls zur Verfügung.",emailSaveConfig:"Konfiguration speichern",emailTestBtn:"Test-E-Mail an Global Alliance senden",emailConfigSaved:"E-Mail-Konfiguration gespeichert.",emailFillFirst:"Füllen Sie zuerst die drei EmailJS-Felder aus und speichern Sie die Konfiguration.",emailTestSent:"Test-E-Mail gesendet. Prüfen Sie das Postfach association.globalalliance@gmail.com.",emailTestFail:"Die Test-E-Mail konnte nicht gesendet werden: Prüfen Sie die drei EmailJS-Werte.",emailTextsT:"Texte der versendeten E-Mails",notifEmail:"Benachrichtigungs-E-Mail (optional)",notifEmailHint:"Optional: Diese Adresse dient ausschließlich dazu, Ihnen Bestätigung, Stornierung und Erinnerung zu Ihren Tickets zu senden. Sie wird niemals öffentlich angezeigt. Lassen Sie das Feld leer, um keine E-Mail zu erhalten.",notifEmailSave:"Meine Benachrichtigungs-E-Mail speichern",notifEmailSaved:"Benachrichtigungs-E-Mail gespeichert: Ihre Reservierungsbestätigungen gehen an diese Adresse.",notifEmailRemoved:"Benachrichtigungs-E-Mail entfernt: Sie erhalten keine Bestätigungs-E-Mails mehr.",reminderBtn:"Erinnerung per E-Mail erhalten",emailSentNote:"Eine E-Mail wurde gerade an Ihre Benachrichtigungsadresse gesendet.",emailNoAddress:"Hinterlegen Sie unter „Mein Konto“ eine Benachrichtigungs-E-Mail, um Ihre Bestätigungen per E-Mail zu erhalten.",emailNotConfigured:"Bestätigungs-E-Mails sind von der Verwaltung noch nicht aktiviert: Ihr Ticket bleibt unter „Meine Tickets“ verfügbar.",emailSendFail:"Die E-Mail konnte nicht gesendet werden, aber Ihr Ticket bleibt unter „Meine Tickets“ gültig."});
+Object.assign(T.fr,{"tabStats": "Statistiques", "statsT": "Statistiques", "statsLead": "Billets réservés, entrés et annulés, remplissage et recettes affichées, par événement et par association.", "statReserved": "Billets réservés (places)", "statEntered": "Entrés (places)", "statCancelled": "Annulés (places)", "statFill": "Remplissage", "statRevenue": "Recettes affichées", "statRevenueNote": "Recettes affichées : total des prix des billets réservés et entrés, après codes promo. Aucun encaissement n'est réalisé sur ce site tant que Stripe n'est pas branché.", "statByEvent": "Par événement", "statByAssoc": "Par association", "statWaitlist": "En liste d'attente", "assocCol": "Association", "exportCsv": "Exporter les participants (CSV)", "promoT": "Codes promo", "promoCode": "Code promo", "promoApply": "Appliquer", "promoApplied": "Code promo appliqué", "promoInvalid": "Ce code promo n'est pas valable pour cet événement.", "promoExpired": "Ce code promo n'est plus valable (dates de validité).", "promoExhausted": "Ce code promo a atteint sa limite d'utilisations.", "promoType": "Type de réduction", "promoPercent": "Pourcentage (%)", "promoAmount": "Montant (€)", "promoValue": "Valeur", "promoLimit": "Limite d'utilisations", "promoLimitHint": "0 = illimité. Laissez le code vide pour ne pas créer de code promo.", "promoFrom": "Valable à partir du", "promoTo": "Valable jusqu'au", "promoActive": "Actif", "promoUses": "utilisation(s)", "addPromo": "Ajouter un code promo", "promoUnit": "Prix avec code promo", "promoTotal": "Total avec code promo", "totalPrice": "Total", "pricePaid": "Prix du billet", "waitlistT": "Liste d'attente", "waitlistJoin": "Rejoindre la liste d'attente", "waitlistJoined": "Vous êtes en liste d'attente. Dès qu'une place se libérera, vous serez prévenu immédiatement dans votre compte ; l'e-mail partira depuis l'espace de l'association organisatrice (automatiquement à son ouverture) si vous avez renseigné une adresse.", "waitlistPosition": "Votre position", "waitlistLeave": "Quitter la liste d'attente", "waitlistLeft": "Vous avez quitté la liste d'attente.", "waitlistNotified": "Une place s'est libérée pour vous : réservez vite, elle n'est pas bloquée.", "waitlistMine": "Ma liste d'attente", "waitlistNone": "Vous n'êtes sur aucune liste d'attente.", "waitlistEmail": "E-mail pour être prévenu (optionnel)", "waitlistNote": "Catégorie complète : rejoignez la liste d'attente. Dès qu'une place se libérera, vous serez prévenu immédiatement dans votre compte ; l'e-mail partira depuis l'espace de l'association organisatrice (automatiquement à son ouverture).", "waitlistSendEmail": "Envoyer l'e-mail « place libérée »", "waitlistEmailSent": "E-mail « place libérée » envoyé.", "waitlistWaiting": "En attente", "waitlistNotifiedShort": "Place libérée — à réserver", "transferT": "Transférer ce billet", "transferEmail": "E-mail du destinataire (optionnel, pour lui envoyer le code)", "transferCreate": "Générer un code de transfert", "transferCode": "Code de transfert", "transferCodeHint": "Communiquez ce code au destinataire : il l'entrera dans « Mes billets » pour recevoir le billet. Votre billet est bloqué au contrôle tant que le transfert est en cours ; une fois accepté, il est invalidé et remplacé par un nouveau billet chez le destinataire.", "transferCancel": "Annuler le transfert", "transferCancelled": "Transfert annulé : votre billet est de nouveau valable.", "transferReceive": "Recevoir un billet transféré", "transferReceiveBtn": "Recevoir le billet", "transferReceived": "Billet reçu : il est maintenant dans vos billets, avec un nouveau numéro. L'ancien billet est invalidé.", "transferInvalid": "Ce code de transfert est inconnu, annulé ou déjà utilisé.", "transferOwn": "Vous ne pouvez pas recevoir votre propre billet.", "transferred": "Transféré", "transferInProgress": "Transfert en cours", "entryTransferred": "Billet refusé : ce billet a été transféré ou un transfert est en cours.", "scanBtn": "Scanner le QR code avec la caméra", "scanStop": "Arrêter la caméra", "scanHint": "Pointez la caméra sur le QR code du billet : le numéro est lu automatiquement, puis l'entrée est validée. La saisie manuelle reste possible ci-dessous.", "scanNoCamera": "Caméra indisponible sur cet appareil ou navigateur : saisissez le numéro manuellement.", "scanDenied": "Accès à la caméra refusé : autorisez la caméra ou saisissez le numéro manuellement."});
+Object.assign(T.en,{"tabStats": "Statistics", "statsT": "Statistics", "statsLead": "Booked, checked-in and cancelled tickets, occupancy and displayed revenue, by event and by association.", "statReserved": "Booked tickets (seats)", "statEntered": "Checked in (seats)", "statCancelled": "Cancelled (seats)", "statFill": "Occupancy", "statRevenue": "Displayed revenue", "statRevenueNote": "Displayed revenue: total price of booked and checked-in tickets, after promo codes. No payment is taken on this site until Stripe is connected.", "statByEvent": "By event", "statByAssoc": "By association", "statWaitlist": "On waiting list", "assocCol": "Association", "exportCsv": "Export participants (CSV)", "promoT": "Promo codes", "promoCode": "Promo code", "promoApply": "Apply", "promoApplied": "Promo code applied", "promoInvalid": "This promo code is not valid for this event.", "promoExpired": "This promo code is no longer valid (validity dates).", "promoExhausted": "This promo code has reached its usage limit.", "promoType": "Discount type", "promoPercent": "Percentage (%)", "promoAmount": "Amount (€)", "promoValue": "Value", "promoLimit": "Usage limit", "promoLimitHint": "0 = unlimited. Leave the code empty to create no promo code.", "promoFrom": "Valid from", "promoTo": "Valid until", "promoActive": "Active", "promoUses": "use(s)", "addPromo": "Add a promo code", "promoUnit": "Price with promo code", "promoTotal": "Total with promo code", "totalPrice": "Total", "pricePaid": "Ticket price", "waitlistT": "Waiting list", "waitlistJoin": "Join the waiting list", "waitlistJoined": "You are on the waiting list. As soon as a seat frees up, you will be notified immediately in your account; the email will be sent from the organising association's space (automatically when it is opened) if you gave an address.", "waitlistPosition": "Your position", "waitlistLeave": "Leave the waiting list", "waitlistLeft": "You have left the waiting list.", "waitlistNotified": "A seat has freed up for you: book quickly, it is not held.", "waitlistMine": "My waiting list", "waitlistNone": "You are not on any waiting list.", "waitlistEmail": "Email to be notified (optional)", "waitlistNote": "Category sold out: join the waiting list. As soon as a seat frees up, you will be notified immediately in your account; the email will be sent from the organising association's space (automatically when it is opened).", "waitlistSendEmail": "Send the “seat available” email", "waitlistEmailSent": "“Seat available” email sent.", "waitlistWaiting": "Waiting", "waitlistNotifiedShort": "Seat available — book now", "transferT": "Transfer this ticket", "transferEmail": "Recipient email (optional, to send them the code)", "transferCreate": "Generate a transfer code", "transferCode": "Transfer code", "transferCodeHint": "Give this code to the recipient: they enter it under “My tickets” to receive the ticket. Your ticket is blocked at entry control while the transfer is pending; once accepted it is invalidated and replaced by a new ticket for the recipient.", "transferCancel": "Cancel the transfer", "transferCancelled": "Transfer cancelled: your ticket is valid again.", "transferReceive": "Receive a transferred ticket", "transferReceiveBtn": "Receive the ticket", "transferReceived": "Ticket received: it is now in your tickets, with a new number. The old ticket is invalidated.", "transferInvalid": "This transfer code is unknown, cancelled or already used.", "transferOwn": "You cannot receive your own ticket.", "transferred": "Transferred", "transferInProgress": "Transfer in progress", "entryTransferred": "Ticket refused: this ticket was transferred or a transfer is in progress.", "scanBtn": "Scan the QR code with the camera", "scanStop": "Stop the camera", "scanHint": "Point the camera at the ticket QR code: the number is read automatically, then entry is confirmed. Manual entry remains available below.", "scanNoCamera": "Camera unavailable on this device or browser: type the number manually.", "scanDenied": "Camera access denied: allow the camera or type the number manually."});
+Object.assign(T.es,{"tabStats": "Estadísticas", "statsT": "Estadísticas", "statsLead": "Entradas reservadas, utilizadas y canceladas, ocupación e ingresos mostrados, por evento y por asociación.", "statReserved": "Entradas reservadas (plazas)", "statEntered": "Utilizadas (plazas)", "statCancelled": "Canceladas (plazas)", "statFill": "Ocupación", "statRevenue": "Ingresos mostrados", "statRevenueNote": "Ingresos mostrados: total de los precios de las entradas reservadas y utilizadas, tras los códigos promocionales. No se realiza ningún cobro en este sitio mientras Stripe no esté conectado.", "statByEvent": "Por evento", "statByAssoc": "Por asociación", "statWaitlist": "En lista de espera", "assocCol": "Asociación", "exportCsv": "Exportar participantes (CSV)", "promoT": "Códigos promocionales", "promoCode": "Código promocional", "promoApply": "Aplicar", "promoApplied": "Código promocional aplicado", "promoInvalid": "Este código promocional no es válido para este evento.", "promoExpired": "Este código promocional ya no es válido (fechas de validez).", "promoExhausted": "Este código promocional ha alcanzado su límite de usos.", "promoType": "Tipo de descuento", "promoPercent": "Porcentaje (%)", "promoAmount": "Importe (€)", "promoValue": "Valor", "promoLimit": "Límite de usos", "promoLimitHint": "0 = ilimitado. Deje el código vacío para no crear ningún código.", "promoFrom": "Válido desde", "promoTo": "Válido hasta", "promoActive": "Activo", "promoUses": "uso(s)", "addPromo": "Añadir un código promocional", "promoUnit": "Precio con código", "promoTotal": "Total con código", "totalPrice": "Total", "pricePaid": "Precio de la entrada", "waitlistT": "Lista de espera", "waitlistJoin": "Unirse a la lista de espera", "waitlistJoined": "Está en la lista de espera. En cuanto se libere una plaza, recibirá un aviso inmediato en su cuenta; el correo se enviará desde el espacio de la asociación organizadora (automáticamente al abrirlo) si indicó una dirección.", "waitlistPosition": "Su posición", "waitlistLeave": "Salir de la lista de espera", "waitlistLeft": "Ha salido de la lista de espera.", "waitlistNotified": "Se ha liberado una plaza para usted: reserve rápido, no está bloqueada.", "waitlistMine": "Mi lista de espera", "waitlistNone": "No está en ninguna lista de espera.", "waitlistEmail": "Correo para recibir el aviso (opcional)", "waitlistNote": "Categoría completa: únase a la lista de espera. En cuanto se libere una plaza, recibirá un aviso inmediato en su cuenta; el correo se enviará desde el espacio de la asociación organizadora (automáticamente al abrirlo).", "waitlistSendEmail": "Enviar el correo «plaza liberada»", "waitlistEmailSent": "Correo «plaza liberada» enviado.", "waitlistWaiting": "En espera", "waitlistNotifiedShort": "Plaza liberada — a reservar", "transferT": "Transferir esta entrada", "transferEmail": "Correo del destinatario (opcional, para enviarle el código)", "transferCreate": "Generar un código de transferencia", "transferCode": "Código de transferencia", "transferCodeHint": "Comunique este código al destinatario: lo introducirá en «Mis entradas» para recibir la entrada. Su entrada queda bloqueada en el control mientras la transferencia está en curso; una vez aceptada, queda invalidada y sustituida por una nueva entrada para el destinatario.", "transferCancel": "Cancelar la transferencia", "transferCancelled": "Transferencia cancelada: su entrada vuelve a ser válida.", "transferReceive": "Recibir una entrada transferida", "transferReceiveBtn": "Recibir la entrada", "transferReceived": "Entrada recibida: ya está en sus entradas, con un nuevo número. La entrada anterior queda invalidada.", "transferInvalid": "Este código de transferencia es desconocido, está cancelado o ya se usó.", "transferOwn": "No puede recibir su propia entrada.", "transferred": "Transferida", "transferInProgress": "Transferencia en curso", "entryTransferred": "Entrada rechazada: esta entrada fue transferida o hay una transferencia en curso.", "scanBtn": "Escanear el código QR con la cámara", "scanStop": "Detener la cámara", "scanHint": "Apunte la cámara al código QR de la entrada: el número se lee automáticamente y se valida la entrada. La introducción manual sigue disponible abajo.", "scanNoCamera": "Cámara no disponible en este dispositivo o navegador: introduzca el número manualmente.", "scanDenied": "Acceso a la cámara denegado: autorice la cámara o introduzca el número manualmente."});
+Object.assign(T.de,{"tabStats": "Statistiken", "statsT": "Statistiken", "statsLead": "Reservierte, eingelöste und stornierte Tickets, Auslastung und angezeigte Einnahmen, pro Veranstaltung und pro Verein.", "statReserved": "Reservierte Tickets (Plätze)", "statEntered": "Eingelöst (Plätze)", "statCancelled": "Storniert (Plätze)", "statFill": "Auslastung", "statRevenue": "Angezeigte Einnahmen", "statRevenueNote": "Angezeigte Einnahmen: Gesamtpreis der reservierten und eingelösten Tickets, nach Promo-Codes. Auf dieser Seite wird nichts abgebucht, solange Stripe nicht angeschlossen ist.", "statByEvent": "Pro Veranstaltung", "statByAssoc": "Pro Verein", "statWaitlist": "Auf der Warteliste", "assocCol": "Verein", "exportCsv": "Teilnehmer exportieren (CSV)", "promoT": "Promo-Codes", "promoCode": "Promo-Code", "promoApply": "Anwenden", "promoApplied": "Promo-Code angewendet", "promoInvalid": "Dieser Promo-Code ist für diese Veranstaltung nicht gültig.", "promoExpired": "Dieser Promo-Code ist nicht mehr gültig (Gültigkeitsdaten).", "promoExhausted": "Dieser Promo-Code hat sein Nutzungslimit erreicht.", "promoType": "Rabattart", "promoPercent": "Prozent (%)", "promoAmount": "Betrag (€)", "promoValue": "Wert", "promoLimit": "Nutzungslimit", "promoLimitHint": "0 = unbegrenzt. Lassen Sie den Code leer, um keinen Code zu erstellen.", "promoFrom": "Gültig ab", "promoTo": "Gültig bis", "promoActive": "Aktiv", "promoUses": "Nutzung(en)", "addPromo": "Promo-Code hinzufügen", "promoUnit": "Preis mit Promo-Code", "promoTotal": "Gesamt mit Promo-Code", "totalPrice": "Gesamt", "pricePaid": "Ticketpreis", "waitlistT": "Warteliste", "waitlistJoin": "Auf die Warteliste", "waitlistJoined": "Sie stehen auf der Warteliste. Sobald ein Platz frei wird, werden Sie sofort in Ihrem Konto benachrichtigt; die E-Mail wird aus dem Bereich des veranstaltenden Vereins gesendet (automatisch beim Öffnen), falls Sie eine Adresse angegeben haben.", "waitlistPosition": "Ihre Position", "waitlistLeave": "Warteliste verlassen", "waitlistLeft": "Sie haben die Warteliste verlassen.", "waitlistNotified": "Ein Platz ist für Sie frei geworden: Reservieren Sie schnell, er wird nicht blockiert.", "waitlistMine": "Meine Warteliste", "waitlistNone": "Sie stehen auf keiner Warteliste.", "waitlistEmail": "E-Mail für die Benachrichtigung (optional)", "waitlistNote": "Kategorie ausverkauft: Tragen Sie sich in die Warteliste ein. Sobald ein Platz frei wird, werden Sie sofort in Ihrem Konto benachrichtigt; die E-Mail wird aus dem Bereich des veranstaltenden Vereins gesendet (automatisch beim Öffnen).", "waitlistSendEmail": "E-Mail „Platz frei“ senden", "waitlistEmailSent": "E-Mail „Platz frei“ gesendet.", "waitlistWaiting": "Wartend", "waitlistNotifiedShort": "Platz frei — jetzt reservieren", "transferT": "Dieses Ticket übertragen", "transferEmail": "E-Mail des Empfängers (optional, um den Code zu senden)", "transferCreate": "Übertragungscode erzeugen", "transferCode": "Übertragungscode", "transferCodeHint": "Geben Sie diesen Code an den Empfänger weiter: Er gibt ihn unter „Meine Tickets“ ein, um das Ticket zu erhalten. Ihr Ticket ist während der Übertragung an der Einlasskontrolle gesperrt; nach Annahme wird es ungültig und durch ein neues Ticket beim Empfänger ersetzt.", "transferCancel": "Übertragung abbrechen", "transferCancelled": "Übertragung abgebrochen: Ihr Ticket ist wieder gültig.", "transferReceive": "Übertragenes Ticket erhalten", "transferReceiveBtn": "Ticket erhalten", "transferReceived": "Ticket erhalten: Es ist jetzt in Ihren Tickets, mit neuer Nummer. Das alte Ticket ist ungültig.", "transferInvalid": "Dieser Übertragungscode ist unbekannt, abgebrochen oder bereits verwendet.", "transferOwn": "Sie können Ihr eigenes Ticket nicht erhalten.", "transferred": "Übertragen", "transferInProgress": "Übertragung läuft", "entryTransferred": "Ticket abgelehnt: Dieses Ticket wurde übertragen oder eine Übertragung läuft.", "scanBtn": "QR-Code mit der Kamera scannen", "scanStop": "Kamera stoppen", "scanHint": "Richten Sie die Kamera auf den QR-Code des Tickets: Die Nummer wird automatisch gelesen und der Einlass bestätigt. Manuelle Eingabe bleibt unten möglich.", "scanNoCamera": "Kamera auf diesem Gerät oder Browser nicht verfügbar: Geben Sie die Nummer manuell ein.", "scanDenied": "Kamerazugriff verweigert: Erlauben Sie die Kamera oder geben Sie die Nummer manuell ein."});
 var lang="fr";
 function t(k){return (T[lang]&&T[lang][k])||T.fr[k]||k;}
 function loc(o){if(!o)return"";if(typeof o==="string")return o;return o[lang]||o.fr||"";}
@@ -537,7 +670,7 @@ function withExamplePlans(list){
 }
 
 /* ---------- État (mémoire de session uniquement, aucune persistance locale) ---------- */
-var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[],emailConfig:null,emailConfigLoaded:false,notifEmail:""};
+var state={page:"home",eventId:null,sim:false,user:null,users:[],billets:[],events:withExamplePlans(exampleEvents()),msg:null,adminTab:"events",editId:null,participantsEvent:null,controlMsg:null,regType:"participant",orgTab:"events",selectedZone:null,selectedCat:null,selectedSeats:[],plansBiblio:[],emailConfig:null,emailConfigLoaded:false,notifEmail:"",promos:[],promoApplied:{},waitlist:[],waitlistQueue:[],waitlistOrg:[],waitlistPositions:{},transfers:[],scanActive:false};
 var db=null,auth=null;
 function serviceReady(){return FIREBASE_READY||state.sim;}
 function isAdmin(u){return !!(u&&u.admin);}
@@ -558,7 +691,7 @@ function validationBadge(ev){var v=validationOf(ev);
 function goRegisterAssoc(){state.regType="association";go("account");}
 
 /* ---------- Navigation ---------- */
-function go(page,eventId){state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;state.editId=false;state.controlMsg=null;state.selectedZone=null;state.selectedCat=null;state.selectedSeats=[];render();window.scrollTo(0,0);}
+function go(page,eventId){stopScan();state.page=page;if(eventId!==undefined)state.eventId=eventId;state.msg=null;state.editId=false;state.controlMsg=null;state.selectedZone=null;state.selectedCat=null;state.selectedSeats=[];render();window.scrollTo(0,0);}
 function setLang(l){lang=l;document.documentElement.lang=l;render();}
 function renderChrome(){
   document.getElementById("brandSub").textContent=t("sub");
@@ -586,7 +719,7 @@ function bannerHtml(){
   if(state.sim)return '<div class="banner info"><p><strong>Simulation.</strong> '+esc(t("simOn"))+'</p><button type="button" class="btn ghost small" onclick="toggleSim(false)">'+esc(t("disableSim"))+'</button></div>';
   return '<div class="banner warn"><p>'+esc(t("unavailable"))+'</p><button type="button" class="btn gold small" onclick="toggleSim(true)">'+esc(t("enableSim"))+'</button></div>';
 }
-function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];state.emailConfig=null;state.emailConfigLoaded=false;state.notifEmail="";}render();}
+function toggleSim(on){state.sim=on;if(!on){state.user=null;state.users=[];state.billets=[];state.events=withExamplePlans(exampleEvents());state.plansBiblio=[];state.emailConfig=null;state.emailConfigLoaded=false;state.notifEmail="";state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];}render();}
 function msgHtml(){return state.msg?'<p class="msg '+state.msg.type+'" role="status">'+esc(state.msg.text)+'</p>':"";}
 
 /* ---------- Pages ---------- */
@@ -630,7 +763,7 @@ function eventHtml(){
     var action="";
     if(!isPublished(ev))action='<button type="button" class="btn" disabled>'+esc(t("validationPending"))+'</button>';
     else if(closed)action='<button type="button" class="btn" disabled>'+esc(t("closed"))+'</button>';
-    else if(left<=0)action='<button type="button" class="btn" disabled>'+esc(t("full"))+'</button>';
+    else if(left<=0)action='<button type="button" class="btn" disabled>'+esc(t("full"))+'</button>'+waitlistCatHtml(ev,c);
     else if(!serviceReady())action='<button type="button" class="btn" disabled>'+esc(t("reserve"))+'</button>';
     else if(!state.user)action='<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
     else if(stripe)action='<a class="btn gold" href="'+esc(c.lienStripe)+'" target="_blank" rel="noopener noreferrer">'+esc(t("pay"))+' — '+esc(fmtPrice(c.prix))+'</a>';
@@ -643,12 +776,14 @@ function eventHtml(){
           ?'<p><strong>'+esc(t("selectedSeats"))+' ('+mySeats.length+') :</strong><br>'+mySeats.map(function(s){return esc(s.label);}).join("<br>")+'</p>'
           :'<p class="hint">'+esc(t("noSeatChosen"))+'</p>')
           +'<input type="hidden" name="qte" value="'+Math.max(1,mySeats.length)+'">'
-        :'<label>'+esc(t("quantity"))+'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="1" required></label>')
+        :'<label>'+esc(t("quantity"))+'<input type="number" name="qte" min="1" max="'+Math.min(10,left)+'" value="'+(state._reserveQtyCat===c.id?Math.min(state._reserveQty||1,Math.min(10,left)):1)+'" required oninput="promoQtyChanged(this,\''+ev.id+'\',\''+c.id+'\')"></label>')
+      +promoFormHtml(ev,c,mySeats)
       +'<button type="submit" class="btn gold">'+esc(t("reserve"))+(numbered&&mySeats.length?" ("+mySeats.length+")":"")+'</button></form>';
     }
     return '<div class="panel catpanel'+(state.selectedCat===c.id?" selectedcat":"")+'" id="cat-'+esc(c.id)+'"><h3>'+esc(loc(c.nom))+'</h3>'
       +'<p><strong>'+esc(t("price"))+' : '+esc(fmtPrice(c.prix))+'</strong> · '+left+' '+(left===1?t("seatLeft"):t("seatsLeft"))+'</p>'
-      +'<p class="hint">'+esc(stripe?t("payNote"):(paid?t("paidNoStripe"):t("freeNote")))+'</p>'+action+'</div>';
+      +'<p class="hint">'+esc(stripe?t("payNote"):(paid?t("paidNoStripe"):t("freeNote")))+'</p>'
+      +(left>0?waitlistNoteHtml(ev,c):"")+action+'</div>';
   }).join("");
   var plan=planOf(ev),planSection="";
   if(plan){
@@ -724,27 +859,47 @@ function toggleSeat(eventId,zoneId,row,seat){
   render();
   var sm=document.getElementById("seatMap");if(sm)sm.scrollIntoView({behavior:"smooth",block:"center"});
 }
-function statusLabel(s){return s==="Entré"?t("entered"):(s==="Annulé"?t("cancelled"):t("reserved"));}
+function statusLabel(s){return s==="Entré"?t("entered"):(s==="Annulé"?t("cancelled"):(s==="Transféré"?t("transferred"):(s==="Transfert en cours"?t("transferInProgress"):t("reserved"))));}
 function ticketHtml(b){
-  /* Contenu QR en ASCII sans accents : encodage fiable par la librairie locale. */
   var qrText=("Global Alliance | "+b.numero+" | "+b.evenementTitre+" | "+b.categorie+" | x"+b.quantite+(b.siegeLabel?" | "+b.siegeLabel:"")+" | "+b.statut+(b.exemple?" | EXEMPLE":""))
     .normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7E]/g,"");
+  var actions="";
+  if(b.statut==="Réservé"){
+    actions='<span style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost small" onclick="sendReminder(\''+b.id+'\')">'+esc(t("reminderBtn"))+'</button><button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button></span>'
+    +'<form onsubmit="return createTransfer(event,\''+b.id+'\')" style="margin-top:14px">'
+    +'<label>'+esc(t("transferEmail"))+'<input type="email" name="destinataireEmail" autocomplete="email" placeholder="destinataire@exemple.fr"></label>'
+    +'<button type="submit" class="btn ghost small">'+esc(t("transferT"))+'</button></form>';
+  }else if(b.statut==="Transfert en cours"){
+    actions='<p>'+esc(t("transferCode"))+' : <span class="codebig">'+esc(b.transfertCode||"")+'</span></p>'
+    +'<p class="hint">'+esc(t("transferCodeHint"))+'</p>'
+    +'<button type="button" class="btn danger small" onclick="cancelTransfer(\''+b.id+'\')">'+esc(t("transferCancel"))+'</button>';
+  }
   return '<article class="ticket"><div>'
   +(b.exemple?'<span class="badge">'+esc(t("example"))+'</span><div style="height:8px"></div>':"")
   +'<h3>'+esc(b.evenementTitre)+'</h3>'
   +'<p>'+esc(t("category"))+' : '+esc(b.categorie)+' · '+esc(t("quantity"))+' : '+b.quantite+'</p>'
   +(b.siegeLabel?'<p>'+esc(t("yourSeat"))+' : <strong>'+esc(b.siegeLabel)+'</strong></p>':"")
+  +((b.prixFinal!=null&&Number(b.prixFinal)>0)||b.codePromo
+    ?'<p>'+esc(t("pricePaid"))+' : <strong>'+esc(fmtPrice(Number(b.prixFinal||0)))+'</strong>'
+      +(b.codePromo?' · '+esc(t("promoCode"))+' : '+esc(b.codePromo):"")+'</p>':"")
   +'<p>'+esc(t("ticketNo"))+' : <strong>'+esc(b.numero)+'</strong></p>'
   +'<p>'+esc(t("status"))+' : <span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></p>'
-  +(b.statut==="Réservé"?'<span style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost small" onclick="sendReminder(\''+b.id+'\')">'+esc(t("reminderBtn"))+'</button><button type="button" class="btn danger small" onclick="cancelTicket(\''+b.id+'\')">'+esc(t("cancel"))+'</button></span>':"")
+  +actions
   +'</div><div class="qrbox"><div class="qr" data-text="'+esc(qrText)+'"></div><div class="num">'+esc(b.numero)+'</div></div></article>';
 }
 function ticketsHtml(){
   var mine=state.user?state.billets.filter(function(b){return b.userId===state.user.id;}):[];
+  var notified=myWaitlistEntries().some(function(w){return w.queueStatut==="notifie";});
   return '<h1 class="page">'+esc(t("myTickets"))+'</h1><p class="lead">'+esc(t("myTicketsLead"))+'</p>'
   +bannerHtml()+msgHtml()
+  +(notified?'<p class="msg ok">'+esc(t("waitlistNotified"))+'</p>':"")
   +(!state.user?'<div class="panel"><p>'+esc(t("needAccount"))+'</p><button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button></div>'
-    :(mine.length?mine.map(ticketHtml).join(""):'<div class="panel"><p>'+esc(t("noTickets"))+'</p><button type="button" class="btn" onclick="go(\'home\')">'+esc(t("navHome"))+'</button></div>'));
+    :(mine.length?mine.map(ticketHtml).join(""):'<div class="panel"><p>'+esc(t("noTickets"))+'</p><button type="button" class="btn" onclick="go(\'home\')">'+esc(t("navHome"))+'</button></div>')
+    +'<div class="panel"><h2>'+esc(t("transferReceive"))+'</h2>'
+    +'<form onsubmit="return acceptTransfer(event)"><label>'+esc(t("transferCode"))
+    +'<input name="codeTransfert" required autocomplete="off" style="text-transform:uppercase" placeholder="XXXXXXXX"></label>'
+    +'<button type="submit" class="btn gold">'+esc(t("transferReceiveBtn"))+'</button></form></div>'
+    +waitlistMineHtml(true));
 }
 function setRegType(type){
   state.regType=type;
@@ -778,7 +933,8 @@ function accountHtml(){
     +'<div class="panel"><form onsubmit="return saveNotifEmail(event)">'
     +'<label>'+esc(t("notifEmail"))+'<input name="emailNotification" type="email" autocomplete="email" value="'+esc(state.notifEmail||"")+'" placeholder="vous@exemple.fr"></label>'
     +'<p class="hint">'+esc(t("notifEmailHint"))+'</p>'
-    +'<button type="submit" class="btn gold">'+esc(t("notifEmailSave"))+'</button></form></div>';
+    +'<button type="submit" class="btn gold">'+esc(t("notifEmailSave"))+'</button></form></div>'
+    +waitlistAccountHtml();
   }else{
     var rt=state.regType==="association"?"association":"participant";
     body='<div class="two"><div class="panel"><h2>'+esc(t("register"))+'</h2>'
@@ -830,9 +986,9 @@ function organizerHtml(){
     return head+'<div class="panel"><p>'+esc(t("organizerNeedAssoc"))+'</p>'
     +'<button type="button" class="btn gold" onclick="goRegisterAssoc()">'+esc(t("registerAssoc"))+'</button></div>';
   }
-  var tabs=[["events",t("myAssocEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
+  var tabs=[["events",t("myAssocEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["stats",t("tabStats")]];
   var tabBar='<div class="tabs">'+tabs.map(function(x){
-    return '<button type="button" class="'+(state.orgTab===x[0]?"active":"")+'" onclick="state.orgTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
+    return '<button type="button" class="'+(state.orgTab===x[0]?"active":"")+'" onclick="stopScan();state.orgTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var status='<div class="panel"><h2>'+esc(displayName(u))+'</h2>'
     +'<p><span class="badge '+(isTrusted(u)?"open":"pending")+'">'+esc(isTrusted(u)?t("trusted"):t("notTrusted"))+'</span></p>'
     +'<p class="hint">'+esc(isTrusted(u)?t("trustedNote"):t("pendingNote"))+'</p>'
@@ -840,6 +996,7 @@ function organizerHtml(){
   var body="";
   if(state.orgTab==="participants")body=participantsHtml(myEvents());
   else if(state.orgTab==="control")body=controlHtml();
+  else if(state.orgTab==="stats")body=statsHtml(myEvents());
   else{
     var mine=myEvents();
     body='<div class="panel"><h2>'+esc(t("myAssocEvents"))+'</h2>'
@@ -869,13 +1026,14 @@ function adminHtml(){
     return head+'<div class="panel"><p>'+esc(t("needAdmin"))+'</p>'
     +(state.sim?'<button type="button" class="btn gold" onclick="demoAdmin()">'+esc(t("demoAdmin"))+'</button>':"")+'</div>';
   }
-  var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")]];
+  var tabs=[["events",t("tabEvents")],["participants",t("tabParticipants")],["control",t("tabControl")],["stats",t("tabStats")]];
   if(isAdmin(u))tabs.push(["plans",t("tabPlans")],["members",t("tabMembers")],["emails",t("tabEmails")]);
   var tabBar='<div class="tabs">'+tabs.map(function(x){
-    return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
+    return '<button type="button" class="'+(state.adminTab===x[0]?"active":"")+'" onclick="stopScan();state.adminTab=\''+x[0]+'\';render()">'+esc(x[1])+'</button>';}).join("")+'</div>';
   var body="";
   if(state.adminTab==="events")body=can(u,"evenements")?adminEventsHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="participants")body=adminParticipantsHtml();
+  else if(state.adminTab==="stats")body=statsHtml(state.events);
   else if(state.adminTab==="control")body=can(u,"controle")?adminControlHtml():'<div class="panel"><p>'+esc(t("needAdmin"))+'</p></div>';
   else if(state.adminTab==="plans"&&isAdmin(u))body=adminPlansHtml();
   else if(state.adminTab==="members"&&isAdmin(u))body=adminMembersHtml();
@@ -917,6 +1075,14 @@ function emailTexts(type,ctx){
     +"\n\nCe billet ne donne plus accès à l'événement. Vous pouvez réserver à nouveau depuis la billetterie si des places sont encore disponibles."+pied};
   if(type==="rappel")return {sujet:"Rappel — "+ctx.evenement+" — Billetterie Global Alliance",
     corps:"Bonjour "+ctx.nom+",\n\nPetit rappel pour votre événement à venir. Voici votre billet :\n\n"+details+pied};
+  if(type==="transfert")return {sujet:"Un billet vous est transféré — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour,\n\n"+ctx.nom+" vous transfère un billet pour l'événement suivant :\n\n"+details
+    +"\n\nPour recevoir votre billet, connectez-vous à la billetterie, ouvrez « Mes billets » et entrez ce code de transfert : "+(ctx.code||"")
+    +"\nVotre nouveau billet, avec son QR code, apparaîtra alors dans vos billets. L'ancien billet sera invalidé."+pied};
+  if(type==="attente")return {sujet:"Une place s'est libérée — "+ctx.evenement+" — Billetterie Global Alliance",
+    corps:"Bonjour "+ctx.nom+",\n\nBonne nouvelle : une place s'est libérée pour l'événement pour lequel vous êtes en liste d'attente.\n\nÉvénement : "+ctx.evenement
+    +"\nDate : "+ctx.date+"\nLieu : "+ctx.lieu+"\nCatégorie : "+ctx.categorie
+    +"\n\nRéservez vite depuis la billetterie : la place n'est pas bloquée et peut être prise par quelqu'un d'autre."+pied};
   if(type==="test")return {sujet:"E-mail de test — Billetterie Global Alliance",
     corps:"Bonjour,\n\nCeci est l'e-mail de test de la configuration EmailJS de la billetterie Global Alliance. Si vous le recevez, l'envoi des confirmations de réservation fonctionne."+pied};
   return {sujet:"Billetterie Global Alliance",corps:"Bonjour,\n\nVous avez une nouvelle information sur la billetterie Global Alliance."+pied};
@@ -1006,8 +1172,8 @@ function saveNotifEmail(e){
 function adminEmailsHtml(){
   var cfg=state.emailConfig||{};
   var exemple={nom:"[Nom du participant]",evenement:"[Événement]",date:"[Date]",lieu:"[Lieu]",
-    categorie:"[Catégorie]",quantite:1,zone:"[Zone]",siege:"[Siège]",numero:"GA-XXXXXX",lien:BILLETTERIE_URL};
-  var previews=["confirmation","annulation","rappel"].map(function(type){
+    categorie:"[Catégorie]",quantite:1,zone:"[Zone]",siege:"[Siège]",numero:"GA-XXXXXX",code:"[CODE DE TRANSFERT]",lien:BILLETTERIE_URL};
+  var previews=["confirmation","annulation","rappel","transfert","attente"].map(function(type){
     var txt=emailTexts(type,exemple);
     return '<div class="panel"><h3>'+esc(txt.sujet)+'</h3><p style="white-space:pre-wrap;color:var(--muted)">'+esc(txt.corps)+'</p></div>';
   }).join("");
@@ -1293,6 +1459,7 @@ function eventFormHtml(){
   +'<h3>'+esc(t("categories"))+'</h3><div id="catRows" style="display:grid;gap:12px">'+cats.map(catRowHtml).join("")+'</div>'
   +'<button type="button" class="btn ghost" onclick="addCatRow()">'+esc(t("addCat"))+'</button>'
   +'<p class="hint">'+esc(t("stripeAdminNote"))+'</p>'
+  +promoEditorHtml(ev)
   +planEditorHtml(ev,cats)
   +'<button type="submit" class="btn gold">'+esc(t("save"))+'</button></form></div>';
 }
@@ -1313,15 +1480,28 @@ function saveEvent(e){
     proprietaireId:existing?(existing.proprietaireId||""):(u?u.id:""),
     organisateurNom:existing?(existing.organisateurNom||""):(isAssoc(u)?displayName(u):"Global Alliance"),
     statutValidation:validation,categories:cats,plan:collectPlan(f,cats,existing)};
-  var finish=function(){state.msg={type:"ok",text:validation==="en attente"?t("eventPendingMsg"):t("eventPublishedMsg")};state.editId=false;render();};
+  var promos=collectPromos(f);
+  var seenCodes={},dup=false;
+  promos.forEach(function(pr){if(seenCodes[pr.code])dup=true;seenCodes[pr.code]=true;});
+  if(dup){state.msg={type:"bad",text:t("promoInvalid")};render();return false;}
+  var finish=function(savedId){
+    syncPromos(savedId,data.proprietaireId,promos).then(function(){
+      state.msg={type:"ok",text:validation==="en attente"?t("eventPendingMsg"):t("eventPublishedMsg")};
+      state.editId=false;render();
+      var savedEv=findEvent(savedId);if(savedEv)checkWaitlistForEvent(savedEv);
+    }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+  };
   if(FIREBASE_READY&&db){
-    var p=state.editId?db.collection("evenements").doc(state.editId).set(data,{merge:true})
-                      :db.collection("evenements").add(data);
-    p.then(function(){loadEventsFirestore().then(finish);}).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    var editId=state.editId;
+    var p=editId?db.collection("evenements").doc(editId).set(data,{merge:true}).then(function(){return editId;})
+                :db.collection("evenements").add(data).then(function(ref){return ref.id;});
+    p.then(function(savedId){loadEventsFirestore().then(function(){finish(savedId);});})
+     .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
   }else{
-    if(state.editId){var ev=findEvent(state.editId);Object.assign(ev,data);}
-    else{data.id="ev-"+Date.now().toString(36);state.events.push(data);}
-    finish();
+    var savedId;
+    if(state.editId){var ev=findEvent(state.editId);Object.assign(ev,data);savedId=ev.id;}
+    else{data.id="ev-"+Date.now().toString(36);state.events.push(data);savedId=data.id;}
+    finish(savedId);
   }
   return false;
 }
@@ -1348,34 +1528,73 @@ function participantsHtml(eventsList){
   var sel=state.participantsEvent;
   if(!eventsList.some(function(e){return e.id===sel;}))sel=eventsList[0]&&eventsList[0].id;
   var list=state.billets.filter(function(b){return b.evenementId===sel;});
+  var wl=state.waitlistOrg.filter(function(w){return w.evenementId===sel;})
+    .map(function(w){
+      var q=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
+      return Object.assign({},w,{queueStatut:q?q.statut:w.statut});})
+    .filter(function(w){return w.queueStatut==="en attente"||w.queueStatut==="notifie";})
+    .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+  var evPromos=state.promos.filter(function(pr){return pr.evenementId===sel;});
   return '<div class="panel"><h2>'+esc(t("participants"))+'</h2>'
   +'<label>'+esc(t("chooseEvent"))+'<select onchange="state.participantsEvent=this.value;render()">'
   +eventsList.map(function(ev){return '<option value="'+ev.id+'"'+(ev.id===sel?" selected":"")+'>'+esc(loc(ev.titre))+(ev.exemple?" ("+esc(t("example"))+")":"")+'</option>';}).join("")
-  +'</select></label><div style="height:16px"></div>'
+  +'</select></label><div style="height:12px"></div>'
+  +(sel?'<button type="button" class="btn gold small" onclick="exportParticipants(\''+sel+'\')">'+esc(t("exportCsv"))+'</button><div style="height:16px"></div>':"")
   +(list.length?list.map(function(b){
       return '<div class="rowline"><p><strong>'+esc(holderName(b.userId,b))+'</strong><br><span class="hint">'
-      +esc(b.categorie)+' · x'+b.quantite+(b.siegeLabel?' · '+esc(b.siegeLabel):"")+' · '+esc(b.numero)+'</span></p>'
+      +esc(b.categorie)+' · x'+b.quantite+(b.siegeLabel?' · '+esc(b.siegeLabel):"")+' · '+esc(b.numero)
+      +(b.codePromo?' · '+esc(t("promoCode"))+' '+esc(b.codePromo):"")
+      +((b.prixFinal!=null&&Number(b.prixFinal)>0)?' · '+esc(fmtPrice(Number(b.prixFinal))):"")
+      +'</span></p>'
       +'<span class="status '+esc(b.statut)+'">'+esc(statusLabel(b.statut))+'</span></div>';}).join("")
     :'<p>'+esc(t("noParticipants"))+'</p>')
+  +'</div>'
+  +(evPromos.length?'<div class="panel"><h2>'+esc(t("promoT"))+'</h2>'
+    +evPromos.map(function(pr){
+      return '<div class="rowline"><p><strong>'+esc(pr.code)+'</strong> <span class="hint">'
+      +(pr.type==="montant"?esc(fmtPrice(pr.valeur)):"-"+Number(pr.valeur)+" %")
+      +' · '+Number(pr.utilisations||0)+(Number(pr.limite)>0?" / "+Number(pr.limite):"")+' '+esc(t("promoUses"))
+      +(pr.actif===false?' · '+esc(t("closed")):"")+'</span></p></div>';}).join("")+'</div>':"")
+  +'<div class="panel"><h2>'+esc(t("waitlistT"))+' ('+wl.length+')</h2>'
+  +(wl.length?wl.map(function(w,i){
+      return '<div class="rowline"><p><strong>'+(i+1)+'. '+esc(w.titulaireNom||"—")+'</strong><br><span class="hint">'
+      +esc(w.categorie)+' · x'+Number(w.quantite||1)+' · '
+      +esc(w.queueStatut==="notifie"?t("waitlistNotifiedShort"):t("waitlistWaiting"))
+      +(w.emailNotification?' · '+esc(w.emailNotification):"")+'</span></p>'
+      +(w.queueStatut==="notifie"&&w.emailNotification&&!w.emailEnvoye
+        ?'<button type="button" class="btn gold small" onclick="sendWaitlistEmail(\''+w.id+'\')">'+esc(t("waitlistSendEmail"))+'</button>'
+        :(w.emailEnvoye?'<span class="badge open">'+esc(t("waitlistEmailSent"))+'</span>':""))
+      +'</div>';}).join("")
+    :'<p>'+esc(t("waitlistNone"))+'</p>')
   +'</div>';
 }
 function controlHtml(){
   return '<div class="panel"><h2>'+esc(t("control"))+'</h2><p class="lead">'+esc(t("controlLead"))+'</p>'
   +(state.controlMsg?'<p class="msg '+state.controlMsg.type+'" role="status">'+esc(state.controlMsg.text)+'</p>':"")
-  +'<form onsubmit="return checkEntry(event)"><label>'+esc(t("enterNumber"))
+  +'<p class="hint">'+esc(t("scanHint"))+'</p>'
+  +'<button type="button" class="btn gold" onclick="startScan()">'+esc(t("scanBtn"))+'</button>'
+  +'<div class="scanbox" id="scanBox" hidden><video id="scanVideo" playsinline muted aria-label="'+esc(t("scanBtn"))+'"></video>'
+  +'<button type="button" class="btn danger small" onclick="stopScan()">'+esc(t("scanStop"))+'</button></div>'
+  +'<form onsubmit="return checkEntry(event)" style="margin-top:14px"><label>'+esc(t("enterNumber"))
   +'<input name="numero" required autocomplete="off" placeholder="GA-XXXXXX" style="text-transform:uppercase"></label>'
   +'<button type="submit" class="btn gold">'+esc(t("check"))+'</button></form></div>';
 }
 function adminControlHtml(){return controlHtml();}
 function checkEntry(e){
   e.preventDefault();
-  var numero=e.target.numero.value.trim().toUpperCase();
+  checkEntryNumber(e.target.numero.value.trim().toUpperCase());
+  return false;
+}
+function checkEntryNumber(numero){
+  numero=String(numero||"").trim().toUpperCase();
   var apply=function(b){
+    stopScan();
     if(b&&isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle")&&b.organisateurId!==state.user.id)
       state.controlMsg={type:"bad",text:t("entryNotYours")};
     else if(!b)state.controlMsg={type:"bad",text:t("entryUnknown")};
     else if(b.statut==="Entré")state.controlMsg={type:"bad",text:t("entryUsed")+" ("+b.numero+")"};
     else if(b.statut==="Annulé")state.controlMsg={type:"bad",text:t("entryCancelled")+" ("+b.numero+")"};
+    else if(b.statut!=="Réservé")state.controlMsg={type:"bad",text:t("entryTransferred")+" ("+b.numero+")"};
     else{
       b.statut="Entré";b.entreLe=new Date().toISOString();
       state.controlMsg={type:"ok",text:t("entryOk")+" "+b.evenementTitre+" · "+b.categorie+" · x"+b.quantite+(b.siegeLabel?" · "+b.siegeLabel:"")+" ("+b.numero+")"};
@@ -1384,7 +1603,7 @@ function checkEntry(e){
     render();
   };
   var local=state.billets.filter(function(b){return b.numero.toUpperCase()===numero;})[0];
-  if(local||!FIREBASE_READY||!db){apply(local||null);return false;}
+  if(local||!FIREBASE_READY||!db){apply(local||null);return;}
   var q=db.collection("billets").where("numero","==",numero);
   if(isAssoc(state.user)&&!isAdmin(state.user)&&!can(state.user,"controle"))
     q=q.where("organisateurId","==",state.user.id);
@@ -1392,8 +1611,7 @@ function checkEntry(e){
     if(snap.empty){apply(null);return;}
     var doc=snap.docs[0],b=Object.assign({id:doc.id},doc.data());
     state.billets.push(b);apply(b);
-  }).catch(function(){state.controlMsg={type:"bad",text:t("errGeneric")};render();});
-  return false;
+  }).catch(function(){stopScan();state.controlMsg={type:"bad",text:t("errGeneric")};render();});
 }
 function adminMembersHtml(){
   var rows=state.users.map(function(u){
@@ -1436,6 +1654,630 @@ function setPerm(id,perm,val){
   if(perm==="admin")u.admin=val;
   else{u.permissions=u.permissions||{};u.permissions[perm]=val;}
   persistUser(u);
+}
+
+/* ---------- Codes promo, liste d'attente, transfert, scan, stats, CSV ---------- */
+function isRealDb(){return !!(FIREBASE_READY&&db&&!state.sim);}
+function promoNorm(code){return String(code||"").trim().toUpperCase().replace(/[^A-Z0-9\-_]/g,"");}
+function promoDocId(eventId,code){return eventId+"__"+promoNorm(code);}
+function promoCheck(p){
+  if(!p||p.actif===false)return "promoInvalid";
+  if(!(Number(p.valeur)>0))return "promoInvalid";
+  var now=new Date();
+  if(p.debut&&new Date(p.debut)>now)return "promoExpired";
+  if(p.fin&&new Date(p.fin)<now)return "promoExpired";
+  if(Number(p.limite)>0&&Number(p.utilisations||0)>=Number(p.limite))return "promoExhausted";
+  return null;
+}
+function promoUnitPrice(p,unit){
+  unit=Number(unit||0);
+  var v=p.type==="montant"?unit-Number(p.valeur||0):unit*(1-Number(p.valeur||0)/100);
+  return Math.max(0,Math.round(v*100)/100);
+}
+function lookupPromo(eventId,code){
+  code=promoNorm(code);if(!code)return Promise.resolve(null);
+  if(isRealDb())return db.collection("codesPromo").doc(promoDocId(eventId,code)).get()
+    .then(function(doc){return doc.exists?Object.assign({id:doc.id},doc.data()):null;});
+  var p=state.promos.filter(function(x){return x.evenementId===eventId&&promoNorm(x.code)===code;})[0];
+  return Promise.resolve(p||null);
+}
+function promoKey(eventId,catId){return eventId+":"+catId;}
+function applyPromo(eventId,catId,btn){
+  var form=btn.closest("form");if(!form)return;
+  var code=promoNorm(form.codePromo?form.codePromo.value:"");
+  var ev=findEvent(eventId);if(!ev)return;
+  var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return;
+  state._reserveQtyCat=catId;
+  state._reserveQty=form.qte?Math.max(1,parseInt(form.qte.value,10)||1):1;
+  if(!code){delete state.promoApplied[promoKey(eventId,catId)];render();return;}
+  lookupPromo(eventId,code).then(function(p){
+    var err=promoCheck(p);
+    if(err){delete state.promoApplied[promoKey(eventId,catId)];
+      state.msg={type:"bad",text:t(err)};render();return;}
+    state.promoApplied[promoKey(eventId,catId)]={code:code,type:p.type,valeur:Number(p.valeur),
+      base:Number(cat.prix||0),unit:promoUnitPrice(p,cat.prix)};
+    state.msg={type:"ok",text:t("promoApplied")+" : "+code+" — "+t("promoUnit")+" "+fmtPrice(promoUnitPrice(p,cat.prix))};
+    render();
+  }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+}
+function promoQtyChanged(input,eventId,catId){
+  var applied=state.promoApplied[promoKey(eventId,catId)];
+  state._reserveQtyCat=catId;state._reserveQty=Math.max(1,parseInt(input.value,10)||1);
+  var el=document.getElementById("promoTotal-"+catId);
+  if(el&&applied)el.textContent=fmtPrice(Math.round(applied.unit*state._reserveQty*100)/100);
+}
+function promoFormHtml(ev,c,mySeats){
+  if(!(Number(c.prix)>0))return "";
+  var applied=state.promoApplied[promoKey(ev.id,c.id)];
+  var qty=mySeats&&mySeats.length?mySeats.length:(state._reserveQtyCat===c.id?(state._reserveQty||1):1);
+  return '<div class="promoapply"><label>'+esc(t("promoCode"))
+    +'<input name="codePromo" autocomplete="off" style="text-transform:uppercase" value="'+esc(applied?applied.code:"")+'" placeholder="CODE"></label>'
+    +'<button type="button" class="btn ghost" onclick="applyPromo(\''+ev.id+'\',\''+c.id+'\',this)">'+esc(t("promoApply"))+'</button></div>'
+    +(applied?'<p class="msg ok">'+esc(t("promoApplied"))+' : '+esc(applied.code)+' · '+esc(t("promoUnit"))+' <strong>'+esc(fmtPrice(applied.unit))+'</strong>'
+      +' · '+esc(t("promoTotal"))+' <strong id="promoTotal-'+esc(c.id)+'">'+esc(fmtPrice(Math.round(applied.unit*qty*100)/100))+'</strong></p>'
+      :'<p class="hint">'+esc(t("totalPrice"))+' : '+esc(fmtPrice(Math.round(Number(c.prix)*qty*100)/100))+'</p>');
+}
+function promoRowHtml(p){
+  p=p||{code:"",type:"pourcent",valeur:10,limite:0,debut:"",fin:"",actif:true,utilisations:0};
+  return '<div class="promorow" data-promorow>'
+  +'<input type="hidden" name="prUses" value="'+Number(p.utilisations||0)+'">'
+  +'<label>'+esc(t("promoCode"))+'<input name="prCode" autocomplete="off" style="text-transform:uppercase" value="'+esc(p.code||"")+'" placeholder="BIENVENUE10"></label>'
+  +'<label>'+esc(t("promoType"))+'<select name="prType">'
+  +'<option value="pourcent"'+(p.type!=="montant"?" selected":"")+'>'+esc(t("promoPercent"))+'</option>'
+  +'<option value="montant"'+(p.type==="montant"?" selected":"")+'>'+esc(t("promoAmount"))+'</option></select></label>'
+  +'<label>'+esc(t("promoValue"))+'<input name="prValeur" type="number" min="0" step="0.01" value="'+Number(p.valeur||0)+'"></label>'
+  +'<label>'+esc(t("promoLimit"))+'<input name="prLimite" type="number" min="0" value="'+Number(p.limite||0)+'"></label>'
+  +'<label>'+esc(t("promoFrom"))+'<input name="prDebut" type="datetime-local" value="'+esc(p.debut?String(p.debut).slice(0,16):"")+'"></label>'
+  +'<label>'+esc(t("promoTo"))+'<input name="prFin" type="datetime-local" value="'+esc(p.fin?String(p.fin).slice(0,16):"")+'"></label>'
+  +'<label class="check"><input type="checkbox" name="prActif" '+(p.actif===false?"":"checked")+'> '+esc(t("promoActive"))+'</label>'
+  +'<span><span class="hint">'+Number(p.utilisations||0)+' '+esc(t("promoUses"))+'</span><br>'
+  +'<button type="button" class="btn danger small" onclick="this.closest(\'[data-promorow]\').remove()">'+esc(t("removeCat"))+'</button></span></div>';
+}
+function promoEditorHtml(ev){
+  var promos=ev?state.promos.filter(function(p){return p.evenementId===ev.id;}):[];
+  return '<h3>'+esc(t("promoT"))+'</h3><p class="hint">'+esc(t("promoLimitHint"))+'</p>'
+  +'<div id="promoRows" style="display:grid;gap:12px">'
+  +(promos.length?promos.map(promoRowHtml).join(""):promoRowHtml(null))+'</div>'
+  +'<button type="button" class="btn ghost" onclick="addPromoRow()">'+esc(t("addPromo"))+'</button>';
+}
+function addPromoRow(){
+  var d=document.createElement("div");d.innerHTML=promoRowHtml(null);
+  document.getElementById("promoRows").appendChild(d.firstChild);
+}
+function collectPromos(f){
+  return [].slice.call(f.querySelectorAll("[data-promorow]")).map(function(r){
+    return{code:promoNorm(r.querySelector("[name=prCode]").value),
+      type:r.querySelector("[name=prType]").value,
+      valeur:Number(r.querySelector("[name=prValeur]").value||0),
+      limite:Math.max(0,parseInt(r.querySelector("[name=prLimite]").value,10)||0),
+      debut:r.querySelector("[name=prDebut]").value||"",
+      fin:r.querySelector("[name=prFin]").value||"",
+      actif:r.querySelector("[name=prActif]").checked,
+      utilisations:Number(r.querySelector("[name=prUses]").value||0)};
+  }).filter(function(p){return p.code&&p.valeur>0;});
+}
+function syncPromos(eventId,organisateurId,promos){
+  var existing=state.promos.filter(function(p){return p.evenementId===eventId;});
+  var finish=function(){
+    state.promos=state.promos.filter(function(p){return p.evenementId!==eventId;})
+      .concat(promos.map(function(p){return Object.assign({id:promoDocId(eventId,p.code),
+        evenementId:eventId,organisateurId:organisateurId||""},p);}));
+  };
+  if(!isRealDb()){finish();return Promise.resolve();}
+  var batch=db.batch();
+  existing.forEach(function(old){
+    if(!promos.some(function(p){return promoNorm(p.code)===promoNorm(old.code);}))
+      batch.delete(db.collection("codesPromo").doc(old.id||promoDocId(eventId,old.code)));
+  });
+  promos.forEach(function(p){
+    var old=existing.filter(function(x){return promoNorm(x.code)===p.code;})[0];
+    batch.set(db.collection("codesPromo").doc(promoDocId(eventId,p.code)),Object.assign({},p,{
+      evenementId:eventId,organisateurId:organisateurId||"",
+      utilisations:old?Number(old.utilisations||0):Number(p.utilisations||0),
+      creeLe:(old&&old.creeLe)||new Date().toISOString()}));
+  });
+  return batch.commit().then(finish);
+}
+
+/* ----- Liste d'attente ----- */
+function myQueueEntry(eventId,catId){
+  if(!state.user)return null;
+  return state.waitlistQueue.filter(function(w){
+    return w.userId===state.user.id&&w.evenementId===eventId&&w.categorieId===catId
+      &&(w.statut==="en attente"||w.statut==="notifie");})[0]||null;
+}
+function waitlistNoteHtml(ev,c){
+  var entry=myQueueEntry(ev.id,c.id);if(!entry)return "";
+  if(entry.statut==="notifie")return '<p class="msg ok">'+esc(t("waitlistNotified"))+'</p>';
+  var pos=state.waitlistPositions[entry.id];
+  return '<p class="msg warn">'+esc(t("waitlistT"))+' · '+esc(t("waitlistPosition"))+' : <strong>'+(pos||"…")+'</strong></p>';
+}
+function waitlistCatHtml(ev,c){
+  if(!state.user)return '<button type="button" class="btn" onclick="go(\'account\')">'+esc(t("goAccount"))+'</button>';
+  var entry=myQueueEntry(ev.id,c.id);
+  if(entry){
+    var pos=state.waitlistPositions[entry.id];
+    return (entry.statut==="notifie"
+      ?'<p class="msg ok">'+esc(t("waitlistNotified"))+'</p>'
+      :'<p class="msg warn">'+esc(t("waitlistT"))+' · '+esc(t("waitlistPosition"))+' : <strong>'+(pos||"…")+'</strong></p>')
+      +'<button type="button" class="btn danger small" onclick="leaveWaitlist(\''+entry.id+'\')">'+esc(t("waitlistLeave"))+'</button>';
+  }
+  return '<p class="hint">'+esc(t("waitlistNote"))+'</p>'
+  +'<form onsubmit="return joinWaitlist(event,\''+ev.id+'\',\''+c.id+'\')">'
+  +'<label>'+esc(t("quantity"))+'<input type="number" name="qte" min="1" max="10" value="1" required></label>'
+  +'<label>'+esc(t("waitlistEmail"))+'<input type="email" name="emailNotification" autocomplete="email" value="'+esc(state.notifEmail||"")+'" placeholder="vous@exemple.fr"></label>'
+  +'<button type="submit" class="btn gold">'+esc(t("waitlistJoin"))+'</button></form>';
+}
+function joinWaitlist(e,eventId,catId){
+  e.preventDefault();
+  var ev=findEvent(eventId);if(!ev||!state.user)return false;
+  var cat=ev.categories.filter(function(c){return c.id===catId;})[0];if(!cat)return false;
+  if(myQueueEntry(eventId,catId)){state.msg={type:"warn",text:t("waitlistJoined")};render();return false;}
+  var id="wl-"+Date.now().toString(36)+Math.floor(Math.random()*9999);
+  var email=e.target.emailNotification?e.target.emailNotification.value.trim():"";
+  var qte=Math.max(1,Math.min(10,parseInt(e.target.qte.value,10)||1));
+  var priv={id:id,userId:state.user.id,titulaireNom:displayName(state.user),
+    emailNotification:email,evenementId:ev.id,evenementTitre:loc(ev.titre),
+    categorieId:cat.id,categorie:loc(cat.nom),organisateurId:ev.proprietaireId||"",
+    quantite:qte,statut:"en attente",emailEnvoye:false,creeLe:new Date().toISOString()};
+  var queue={id:id,userId:state.user.id,evenementId:ev.id,categorieId:cat.id,
+    organisateurId:ev.proprietaireId||"",statut:"en attente",creeLe:priv.creeLe};
+  var done=function(){
+    state.waitlist.push(priv);state.waitlistQueue.push(queue);
+    if(isAdmin(state.user)||priv.organisateurId===state.user.id)state.waitlistOrg.push(priv);
+    state.msg={type:"ok",text:t("waitlistJoined")};
+    loadWaitlistPositions().then(function(){render();});
+  };
+  if(isRealDb()){
+    var batch=db.batch();
+    var privData=Object.assign({},priv);delete privData.id;
+    var queueData=Object.assign({},queue);delete queueData.id;
+    batch.set(db.collection("listeAttente").doc(id),privData);
+    batch.set(db.collection("fileAttente").doc(id),queueData);
+    batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return false;
+  }
+  done();return false;
+}
+function leaveWaitlist(id){
+  var done=function(){
+    [state.waitlist,state.waitlistQueue,state.waitlistOrg].forEach(function(list){
+      list.forEach(function(w){if(w.id===id)w.statut="annule";});});
+    state.msg={type:"ok",text:t("waitlistLeft")};render();
+  };
+  if(isRealDb()){
+    var batch=db.batch();
+    batch.update(db.collection("listeAttente").doc(id),{statut:"annule"});
+    batch.update(db.collection("fileAttente").doc(id),{statut:"annule"});
+    batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return;
+  }
+  done();
+}
+function loadWaitlistPositions(){
+  var mine=state.waitlistQueue.filter(function(w){
+    return state.user&&w.userId===state.user.id&&(w.statut==="en attente"||w.statut==="notifie");});
+  if(!mine.length)return Promise.resolve();
+  if(!isRealDb()){
+    mine.forEach(function(entry){
+      var queue=state.waitlistQueue.filter(function(w){
+        return w.evenementId===entry.evenementId&&w.categorieId===entry.categorieId&&w.statut==="en attente";})
+        .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+      var i=queue.findIndex(function(w){return w.id===entry.id;});
+      state.waitlistPositions[entry.id]=entry.statut==="notifie"?0:(i>=0?i+1:"…");
+    });
+    return Promise.resolve();
+  }
+  var eventIds=[];mine.forEach(function(w){if(eventIds.indexOf(w.evenementId)<0)eventIds.push(w.evenementId);});
+  return Promise.all(eventIds.map(function(eid){
+    return db.collection("fileAttente").where("evenementId","==",eid).get()
+      .then(function(snap){return snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});})
+      .catch(function(){return [];});
+  })).then(function(lists){
+    var all=[].concat.apply([],lists);
+    mine.forEach(function(entry){
+      var queue=all.filter(function(w){
+        return w.evenementId===entry.evenementId&&w.categorieId===entry.categorieId&&w.statut==="en attente";})
+        .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;});
+      var i=queue.findIndex(function(w){return w.id===entry.id;});
+      state.waitlistPositions[entry.id]=entry.statut==="notifie"?0:(i>=0?i+1:"…");
+    });
+  });
+}
+function myWaitlistEntries(){
+  if(!state.user)return[];
+  return state.waitlist.filter(function(w){return w.userId===state.user.id;})
+    .map(function(w){
+      var q=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
+      return Object.assign({},w,{queueStatut:q?q.statut:w.statut});
+    }).filter(function(w){return w.queueStatut==="en attente"||w.queueStatut==="notifie";});
+}
+function waitlistMineHtml(always){
+  var entries=myWaitlistEntries();
+  if(!entries.length)return always?'<div class="panel"><h2>'+esc(t("waitlistMine"))+'</h2><p>'+esc(t("waitlistNone"))+'</p></div>':"";
+  return '<div class="panel"><h2>'+esc(t("waitlistMine"))+'</h2>'
+  +entries.map(function(w){
+    var pos=state.waitlistPositions[w.id];
+    return '<div class="rowline"><p><strong>'+esc(w.evenementTitre)+'</strong><br><span class="hint">'
+    +esc(w.categorie)+' · x'+Number(w.quantite||1)+' · '
+    +(w.queueStatut==="notifie"?esc(t("waitlistNotifiedShort"))
+      :esc(t("waitlistPosition"))+' : '+(pos||"…"))+'</span></p>'
+    +'<span style="display:flex;flex-wrap:wrap;gap:8px">'
+    +(w.queueStatut==="notifie"?'<button type="button" class="btn gold small" onclick="go(\'event\',\''+w.evenementId+'\')">'+esc(t("reserve"))+'</button>':"")
+    +'<button type="button" class="btn danger small" onclick="leaveWaitlist(\''+w.id+'\')">'+esc(t("waitlistLeave"))+'</button></span></div>';
+  }).join("")+'</div>';
+}
+function waitlistAccountHtml(){
+  var entries=myWaitlistEntries();if(!entries.length)return "";
+  var notified=entries.some(function(w){return w.queueStatut==="notifie";});
+  return '<div class="panel"><h2>'+esc(t("waitlistMine"))+'</h2>'
+  +(notified?'<p class="msg ok">'+esc(t("waitlistNotified"))+'</p>':"")
+  +entries.map(function(w){
+    var pos=state.waitlistPositions[w.id];
+    return '<p><strong>'+esc(w.evenementTitre)+'</strong> · '+esc(w.categorie)+' · '
+    +(w.queueStatut==="notifie"?esc(t("waitlistNotifiedShort")):esc(t("waitlistPosition"))+' : '+(pos||"…"))+'</p>';
+  }).join("")
+  +'<button type="button" class="btn gold" onclick="go(\'tickets\')">'+esc(t("navTickets"))+'</button></div>';
+}
+function notifyNextWaitlist(billet,count){
+  if(!billet||!billet.evenementId)return Promise.resolve();
+  count=Math.max(1,count||1);
+  var applyTo=function(entries){
+    var targets=entries.filter(function(w){
+      return w.categorieId===billet.categorieId&&w.statut==="en attente"&&w.userId!==billet.userId;})
+      .sort(function(a,b){return String(a.creeLe)<String(b.creeLe)?-1:1;}).slice(0,count);
+    if(!targets.length)return Promise.resolve();
+    if(isRealDb()){
+      var batch=db.batch();
+      targets.forEach(function(w){
+        batch.update(db.collection("fileAttente").doc(w.id),
+          {statut:"notifie",notifieLe:new Date().toISOString()});});
+      return batch.commit().then(function(){
+        targets.forEach(function(w){
+          var local=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
+          if(local)local.statut="notifie";
+          sendWaitlistEmail(w.id,true);
+        });
+      }).catch(function(){});
+    }
+    targets.forEach(function(w){w.statut="notifie";sendWaitlistEmail(w.id,true);});
+    return Promise.resolve();
+  };
+  if(isRealDb()){
+    return db.collection("fileAttente").where("evenementId","==",billet.evenementId).get()
+      .then(function(snap){return applyTo(snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}));})
+      .catch(function(){});
+  }
+  return applyTo(state.waitlistQueue.filter(function(w){return w.evenementId===billet.evenementId;}));
+}
+function checkWaitlistForEvent(ev){
+  if(!ev)return;
+  ev.categories.forEach(function(c){
+    var left=Number(c.placesRestantes||0);
+    if(left>0)notifyNextWaitlist({evenementId:ev.id,categorieId:c.id,userId:""},left);
+  });
+}
+function sendWaitlistEmail(id,silent){
+  var entry=state.waitlistOrg.filter(function(w){return w.id===id;})[0];
+  if(!entry||!entry.emailNotification||entry.emailEnvoye)return Promise.resolve("no-address");
+  var ev=findEvent(entry.evenementId);
+  var ctx={nom:entry.titulaireNom||"",evenement:entry.evenementTitre||"",
+    date:fmtDateFr(ev?ev.date:""),lieu:ev?loc(ev.lieu):"",
+    categorie:entry.categorie||"",quantite:entry.quantite||1,numero:"",lien:BILLETTERIE_URL};
+  return maybeSendEmail("attente",entry.emailNotification,ctx).then(function(result){
+    if(result==="sent"){
+      entry.emailEnvoye=true;
+      if(isRealDb())db.collection("listeAttente").doc(id).update({emailEnvoye:true}).catch(function(){});
+      if(!silent){state.msg={type:"ok",text:t("waitlistEmailSent")};render();}
+    }else if(!silent){
+      emailFeedback(t("waitlistT")+".",result);
+    }
+    return result;
+  });
+}
+function sendPendingWaitlistEmails(){
+  if(state._wlEmailSending)return;
+  if(!isAdmin(state.user)&&!isAssoc(state.user))return;
+  var pending=state.waitlistOrg.filter(function(w){
+    var q=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
+    return q&&q.statut==="notifie"&&w.emailNotification&&!w.emailEnvoye;});
+  if(!pending.length)return;
+  state._wlEmailSending=true;
+  pending.reduce(function(p,w){
+    return p.then(function(){return sendWaitlistEmail(w.id,true);});
+  },Promise.resolve()).then(function(){state._wlEmailSending=false;});
+}
+function sendOwnWaitlistEmails(){
+  if(!state.user)return;
+  state._wlOwnSent=state._wlOwnSent||{};
+  myWaitlistEntries().filter(function(w){
+    return w.queueStatut==="notifie"&&w.emailNotification&&!w.emailEnvoye&&!state._wlOwnSent[w.id];
+  }).forEach(function(w){
+    state._wlOwnSent[w.id]=true;
+    var ev=findEvent(w.evenementId);
+    var ctx={nom:w.titulaireNom||displayName(state.user),evenement:w.evenementTitre||"",
+      date:fmtDateFr(ev?ev.date:""),lieu:ev?loc(ev.lieu):"",
+      categorie:w.categorie||"",quantite:w.quantite||1,numero:"",lien:BILLETTERIE_URL};
+    maybeSendEmail("attente",w.emailNotification,ctx).then(function(result){
+      if(result==="sent"){
+        [state.waitlist,state.waitlistOrg].forEach(function(list){
+          list.forEach(function(x){if(x.id===w.id)x.emailEnvoye=true;});});
+        if(isRealDb())db.collection("listeAttente").doc(w.id).update({emailEnvoye:true}).catch(function(){});
+      }
+    });
+  });
+}
+function markWaitlistReserved(billet){
+  var entry=myQueueEntry(billet.evenementId,billet.categorieId);if(!entry)return;
+  entry.statut="reserve";
+  [state.waitlist,state.waitlistOrg].forEach(function(list){
+    list.forEach(function(w){if(w.id===entry.id)w.statut="reserve";});});
+  if(isRealDb()){
+    var batch=db.batch();
+    batch.update(db.collection("fileAttente").doc(entry.id),{statut:"reserve"});
+    batch.update(db.collection("listeAttente").doc(entry.id),{statut:"reserve"});
+    batch.commit().catch(function(){});
+  }
+}
+
+/* ----- Transfert de billet ----- */
+function genTransferCode(){
+  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",code="";
+  for(var i=0;i<8;i++)code+=chars[Math.floor(Math.random()*chars.length)];
+  return code;
+}
+function createTransfer(e,billetId){
+  e.preventDefault();
+  var b=state.billets.filter(function(x){return x.id===billetId;})[0];
+  if(!b||b.statut!=="Réservé"||!state.user)return false;
+  var email=e.target.destinataireEmail?e.target.destinataireEmail.value.trim():"";
+  var code=genTransferCode();
+  var transfert={id:code,billetId:b.id,fromUserId:state.user.id,fromNom:displayName(state.user),
+    evenementId:b.evenementId,evenementTitre:b.evenementTitre,evenementDate:b.evenementDate||"",
+    evenementLieu:b.evenementLieu||"",categorie:b.categorie,categorieId:b.categorieId||"",
+    quantite:b.quantite,numero:b.numero,zoneNom:b.zoneNom||"",siegeIds:b.siegeIds||[],
+    siegeLabel:b.siegeLabel||"",organisateurId:b.organisateurId||"",exemple:!!b.exemple,
+    prixFinal:Number(b.prixFinal||0),codePromo:b.codePromo||"",
+    destinataireEmail:email,statut:"en attente",toUserId:"",creeLe:new Date().toISOString()};
+  var done=function(){
+    b.statut="Transfert en cours";b.transfertCode=code;
+    state.transfers.push(transfert);
+    state.msg={type:"ok",text:t("transferCode")+" : "+code};
+    render();
+    if(email){
+      var ctx=ticketCtx(b);ctx.code=code;ctx.nom=displayName(state.user);
+      maybeSendEmail("transfert",email,ctx).then(function(result){
+        if(state.page==="tickets")emailFeedback(t("transferCode")+" : "+code+".",result);});
+    }
+  };
+  if(isRealDb()){
+    var batch=db.batch();
+    var data=Object.assign({},transfert);delete data.id;
+    batch.set(db.collection("transferts").doc(code),data);
+    batch.update(db.collection("billets").doc(b.id),{statut:"Transfert en cours",transfertCode:code});
+    batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return false;
+  }
+  done();return false;
+}
+function cancelTransfer(billetId){
+  var b=state.billets.filter(function(x){return x.id===billetId;})[0];
+  if(!b||b.statut!=="Transfert en cours")return;
+  var code=b.transfertCode;
+  var done=function(){
+    b.statut="Réservé";b.transfertCode="";
+    state.transfers.forEach(function(tr){if(tr.id===code)tr.statut="annule";});
+    state.msg={type:"ok",text:t("transferCancelled")};render();
+  };
+  if(isRealDb()&&code){
+    var batch=db.batch();
+    batch.update(db.collection("transferts").doc(code),{statut:"annule"});
+    batch.update(db.collection("billets").doc(b.id),{statut:"Réservé",transfertCode:""});
+    batch.commit().then(done).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+    return;
+  }
+  done();
+}
+function acceptTransfer(e){
+  e.preventDefault();
+  if(!state.user)return false;
+  var code=String(e.target.codeTransfert.value||"").trim().toUpperCase().replace(/\s+/g,"");
+  if(!code)return false;
+  var proceed=function(tr){
+    if(!tr||tr.statut!=="en attente"){
+      state.msg={type:"bad",text:t("transferInvalid")};render();return;}
+    if(tr.fromUserId===state.user.id){
+      state.msg={type:"bad",text:t("transferOwn")};render();return;}
+    var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
+      userId:state.user.id,titulaireNom:displayName(state.user),
+      organisateurId:tr.organisateurId||"",evenementId:tr.evenementId,
+      evenementTitre:tr.evenementTitre,exemple:!!tr.exemple,
+      categorie:tr.categorie,categorieId:tr.categorieId||"",quantite:tr.quantite,
+      numero:newNumero(),statut:"Réservé",evenementDate:tr.evenementDate||"",
+      evenementLieu:tr.evenementLieu||"",zoneNom:tr.zoneNom||"",
+      siegeIds:tr.siegeIds||[],siegeLabel:tr.siegeLabel||"",
+      prixFinal:Number(tr.prixFinal||0),codePromo:tr.codePromo||"",
+      transfertDe:tr.fromNom||"",creeLe:new Date().toISOString()};
+    var done=function(){
+      tr.statut="accepte";tr.toUserId=state.user.id;
+      var old=state.billets.filter(function(x){return x.id===tr.billetId;})[0];
+      if(old)old.statut="Transféré";
+      state.billets.push(billet);
+      state.msg={type:"ok",text:t("transferReceived")};render();
+      notifyTicketEmail("confirmation",billet).then(function(result){
+        if(state.page==="tickets")emailFeedback(t("transferReceived"),result);});
+    };
+    if(isRealDb()){
+      var billetData=Object.assign({},billet);delete billetData.id;
+      db.collection("transferts").doc(code).update({statut:"accepte",
+          toUserId:state.user.id,toNom:displayName(state.user),
+          accepteLe:new Date().toISOString()})
+        .then(function(){return db.collection("billets").doc(billet.id).set(billetData);})
+        .then(function(){
+          return db.collection("billets").doc(tr.billetId).update({statut:"Transféré"})
+            .catch(function(){/* ancien billet déjà refusé au contrôle (transfert en cours) */});
+        })
+        .then(done)
+        .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
+      return;
+    }
+    done();
+  };
+  if(isRealDb()){
+    db.collection("transferts").doc(code).get()
+      .then(function(doc){proceed(doc.exists?Object.assign({id:doc.id},doc.data()):null);})
+      .catch(function(){state.msg={type:"bad",text:t("transferInvalid")};render();});
+    return false;
+  }
+  proceed(state.transfers.filter(function(tr){return tr.id===code;})[0]||null);
+  return false;
+}
+
+/* ----- Statistiques et export CSV ----- */
+function billetRevenue(b){
+  if(b.prixFinal!=null&&!isNaN(Number(b.prixFinal)))return Number(b.prixFinal);
+  var ev=findEvent(b.evenementId);
+  var cat=ev?ev.categories.filter(function(c){return c.id===b.categorieId||loc(c.nom)===b.categorie;})[0]:null;
+  return cat?Number(cat.prix||0)*Number(b.quantite||1):0;
+}
+function statsAgg(events){
+  var ids={};events.forEach(function(ev){ids[ev.id]=true;});
+  var agg={reserved:0,entered:0,cancelled:0,capacity:0,revenue:0,waitlist:0};
+  events.forEach(function(ev){
+    agg.capacity+=ev.categories.reduce(function(s,c){return s+Number(c.placesTotal||0);},0);});
+  state.billets.forEach(function(b){
+    if(!ids[b.evenementId])return;
+    var q=Number(b.quantite||1);
+    if(b.statut==="Réservé"){agg.reserved+=q;agg.revenue+=billetRevenue(b);}
+    else if(b.statut==="Entré"){agg.entered+=q;agg.revenue+=billetRevenue(b);}
+    else if(b.statut==="Annulé")agg.cancelled+=q;
+  });
+  var seen={};
+  state.waitlistOrg.concat(state.waitlistQueue).forEach(function(w){
+    var q=state.waitlistQueue.filter(function(x){return x.id===w.id;})[0];
+    var statut=q?q.statut:w.statut;
+    if(ids[w.evenementId]&&(statut==="en attente"||statut==="notifie")&&!seen[w.id]){
+      seen[w.id]=true;agg.waitlist++;}
+  });
+  agg.occupied=agg.reserved+agg.entered;
+  agg.fill=agg.capacity?Math.round(agg.occupied/agg.capacity*100):0;
+  agg.revenue=Math.round(agg.revenue*100)/100;
+  return agg;
+}
+function statCardHtml(title,subtitle,agg){
+  return '<div class="statcard"><h3>'+esc(title)+'</h3>'
+  +(subtitle?'<p class="hint">'+esc(subtitle)+'</p>':"")
+  +'<div class="fillbar" role="img" aria-label="'+esc(t("statFill"))+' : '+agg.fill+'%"><span style="width:'+Math.min(100,agg.fill)+'%"></span></div>'
+  +'<dl>'
+  +'<dt>'+esc(t("statReserved"))+'</dt><dd>'+agg.reserved+'</dd>'
+  +'<dt>'+esc(t("statEntered"))+'</dt><dd>'+agg.entered+'</dd>'
+  +'<dt>'+esc(t("statCancelled"))+'</dt><dd>'+agg.cancelled+'</dd>'
+  +'<dt>'+esc(t("statFill"))+'</dt><dd>'+agg.occupied+' / '+agg.capacity+' ('+agg.fill+' %)</dd>'
+  +'<dt>'+esc(t("statWaitlist"))+'</dt><dd>'+agg.waitlist+'</dd>'
+  +'<dt>'+esc(t("statRevenue"))+'</dt><dd>'+esc(fmtPrice(agg.revenue))+'</dd>'
+  +'</dl></div>';
+}
+function statsHtml(eventsList){
+  var byAssoc={};
+  eventsList.forEach(function(ev){
+    var name=ev.organisateurNom||"Global Alliance";
+    byAssoc[name]=byAssoc[name]||[];byAssoc[name].push(ev);});
+  return '<div class="panel"><h2>'+esc(t("statsT"))+'</h2><p class="lead">'+esc(t("statsLead"))+'</p>'
+  +'<p class="hint">'+esc(t("statRevenueNote"))+'</p></div>'
+  +'<h2>'+esc(t("statByAssoc"))+'</h2><div class="statgrid">'
+  +Object.keys(byAssoc).sort().map(function(name){
+      return statCardHtml(name,byAssoc[name].length+" × "+t("events"),statsAgg(byAssoc[name]));}).join("")
+  +'</div><h2>'+esc(t("statByEvent"))+'</h2><div class="statgrid">'
+  +(eventsList.length?eventsList.map(function(ev){
+      return statCardHtml(loc(ev.titre),(ev.organisateurNom||"Global Alliance")+" · "+fmtDate(ev.date),statsAgg([ev]));}).join("")
+    :'<div class="statcard"><p>'+esc(t("noMyEvents"))+'</p></div>')
+  +'</div>';
+}
+function csvCell(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';}
+function exportParticipants(eventId){
+  var ev=findEvent(eventId);if(!ev)return;
+  var rows=[[t("holder"),t("category"),t("quantity"),t("yourSeat"),t("ticketNo"),
+    t("status"),t("promoCode"),t("pricePaid")+" (€)",t("date")]];
+  state.billets.filter(function(b){return b.evenementId===eventId;})
+    .sort(function(a,b){return String(a.creeLe||"")<String(b.creeLe||"")?-1:1;})
+    .forEach(function(b){
+      rows.push([holderName(b.userId,b),b.categorie,b.quantite,b.siegeLabel||"",
+        b.numero,statusLabel(b.statut),b.codePromo||"",
+        String(billetRevenue(b)).replace(".",","),b.creeLe||""]);});
+  var csv="\ufeff"+rows.map(function(r){return r.map(csvCell).join(";");}).join("\r\n");
+  var blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="participants-"+loc(ev.titre).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")+".csv";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+}
+
+/* ----- Scan QR code par caméra ----- */
+var scanStream=null,scanTimer=null;
+function stopScan(){
+  if(scanTimer){clearInterval(scanTimer);scanTimer=null;}
+  if(scanStream){scanStream.getTracks().forEach(function(tr){tr.stop();});scanStream=null;}
+  state.scanActive=false;
+  var box=document.getElementById("scanBox");if(box)box.hidden=true;
+}
+function loadJsQr(){
+  if(window.jsQR)return Promise.resolve(window.jsQR);
+  return new Promise(function(resolve,reject){
+    var sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+    sc.onload=function(){window.jsQR?resolve(window.jsQR):reject(new Error("jsqr"));};
+    sc.onerror=function(){reject(new Error("jsqr"));};
+    document.head.appendChild(sc);
+  });
+}
+function onScanText(text){
+  var m=String(text||"").toUpperCase().match(/GA-[A-Z0-9]{6}/);
+  var numero=m?m[0]:String(text||"").trim().toUpperCase();
+  if(!numero)return;
+  stopScan();
+  var input=document.querySelector("[name=numero]");
+  if(input)input.value=numero;
+  checkEntryNumber(numero);
+}
+function startScan(){
+  var box=document.getElementById("scanBox"),video=document.getElementById("scanVideo");
+  if(!box||!video)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    state.controlMsg={type:"bad",text:t("scanNoCamera")};render();return;}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})
+  .then(function(stream){
+    scanStream=stream;state.scanActive=true;box.hidden=false;
+    video.srcObject=stream;
+    var playPromise=video.play();if(playPromise)playPromise.catch(function(){});
+    var detector=null;
+    if(window.BarcodeDetector){
+      try{detector=new window.BarcodeDetector({formats:["qr_code"]});}catch(err){detector=null;}
+    }
+    var canvas=document.createElement("canvas");
+    var decode=function(){
+      if(!scanStream)return;
+      if(detector){
+        detector.detect(video).then(function(codes){
+          if(codes&&codes.length&&codes[0].rawValue)onScanText(codes[0].rawValue);
+        }).catch(function(){});
+        return;
+      }
+      loadJsQr().then(function(jsQR){
+        if(!scanStream||!video.videoWidth)return;
+        canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+        var ctx2d=canvas.getContext("2d",{willReadFrequently:true});
+        ctx2d.drawImage(video,0,0,canvas.width,canvas.height);
+        var img=ctx2d.getImageData(0,0,canvas.width,canvas.height);
+        var code=jsQR(img.data,img.width,img.height);
+        if(code&&code.data)onScanText(code.data);
+      }).catch(function(){
+        stopScan();state.controlMsg={type:"bad",text:t("scanNoCamera")};render();});
+    };
+    scanTimer=setInterval(decode,350);
+  }).catch(function(){
+    state.controlMsg={type:"bad",text:t("scanDenied")};render();});
 }
 
 /* ---------- Pages légales (séparées) ---------- */
@@ -1545,6 +2387,11 @@ LEGAL.privacy.fr[1].push("E-mails de confirmation : si vous ajoutez un e-mail de
 LEGAL.privacy.en[1].push("Confirmation emails: if you add a notification email to your profile, that address is stored only to send you the confirmation, cancellation and reminder for your tickets via EmailJS. It is never displayed publicly and you can remove it at any time from “My account”.");
 LEGAL.privacy.es[1].push("Correos de confirmación: si añade un correo de notificación a su perfil, esa dirección se guarda únicamente para enviarle la confirmación, la cancelación y el recordatorio de sus entradas mediante EmailJS. Nunca se muestra públicamente y puede eliminarla en cualquier momento desde «Mi cuenta».");
 LEGAL.privacy.de[1].push("Bestätigungs-E-Mails: Hinterlegen Sie eine Benachrichtigungs-E-Mail in Ihrem Profil, wird diese Adresse nur gespeichert, um Ihnen Bestätigung, Stornierung und Erinnerung zu Ihren Tickets über EmailJS zu senden. Sie wird niemals öffentlich angezeigt und kann jederzeit unter „Mein Konto“ entfernt werden.");
+
+LEGAL.privacy.fr[1].push("Codes promo, liste d'attente et transferts : l'utilisation d'un code promo est comptée sur l'événement ; l'inscription en liste d'attente conserve votre nom, la catégorie demandée et, si vous la renseignez, votre adresse e-mail de notification (visible uniquement par l'association organisatrice et l'administration) ; un transfert de billet conserve le code de transfert et, si vous la renseignez, l'adresse e-mail du destinataire, uniquement pour lui envoyer le code.");
+LEGAL.privacy.en[1].push("Promo codes, waiting list and transfers: promo code use is counted on the event; waiting-list registration keeps your name, the requested category and, if you provide it, your notification email (visible only to the organising association and the administration); a ticket transfer keeps the transfer code and, if you provide it, the recipient email, only to send them the code.");
+LEGAL.privacy.es[1].push("Códigos promocionales, lista de espera y transferencias: el uso de un código se cuenta en el evento; la inscripción en lista de espera conserva su nombre, la categoría solicitada y, si lo indica, su correo de notificación (visible solo para la asociación organizadora y la administración); una transferencia conserva el código y, si lo indica, el correo del destinatario, solo para enviarle el código.");
+LEGAL.privacy.de[1].push("Promo-Codes, Warteliste und Übertragungen: Die Nutzung eines Promo-Codes wird bei der Veranstaltung gezählt; die Wartelisten-Anmeldung speichert Ihren Namen, die gewünschte Kategorie und, falls angegeben, Ihre Benachrichtigungs-E-Mail (nur für den veranstaltenden Verein und die Verwaltung sichtbar); eine Ticketübertragung speichert den Code und, falls angegeben, die E-Mail des Empfängers, nur um ihm den Code zu senden.");
 function legalHtml(kind){
   var data=(LEGAL[kind][lang]||LEGAL[kind].fr);
   return '<article class="panel legal"><h1 class="page">'+esc(data[0])+'</h1>'
@@ -1618,7 +2465,7 @@ function login(e){
 }
 function logout(){
   if(FIREBASE_READY&&auth)auth.signOut().catch(function(){});
-  state.user=null;state.notifEmail="";state.notifEmailLoaded=false;state.emailConfig=null;state.emailConfigLoaded=false;go("home");
+  stopScan();state.user=null;state.notifEmail="";state.notifEmailLoaded=false;state.emailConfig=null;state.emailConfigLoaded=false;state.promos=[];state.promoApplied={};state.waitlist=[];state.waitlistQueue=[];state.waitlistOrg=[];state.waitlistPositions={};state.transfers=[];go("home");
 }
 function reserve(e,eventId,catId){
   e.preventDefault();
@@ -1633,72 +2480,112 @@ function reserve(e,eventId,catId){
     state.msg={type:"bad",text:t("seatTakenErr")};state.selectedSeats=[];render();return false;}
   var qte=seats.length?seats.length:Math.max(1,parseInt(e.target.qte.value,10)||1);
   if(qte>Number(cat.placesRestantes||0)){state.msg={type:"bad",text:t("notEnough")};render();return false;}
-  var seatKeys=seats.map(function(s){return s.key;});
-  var zoneNames=[];seats.forEach(function(s){
-    var z=ev.plan.zones.filter(function(x){return x.id===s.zoneId;})[0];
-    if(z&&zoneNames.indexOf(loc(z.nom))<0)zoneNames.push(loc(z.nom));});
-  var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
-    userId:state.user.id,titulaireNom:displayName(state.user),
-    organisateurId:ev.proprietaireId||"",evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
-    categorie:loc(cat.nom),categorieId:cat.id,quantite:qte,numero:newNumero(),statut:"Réservé",
-    evenementDate:ev.date||"",evenementLieu:loc(ev.lieu),
-    zoneNom:zoneNames.join(", "),siegeIds:seatKeys,
-    siegeLabel:seats.map(function(s){return s.label;}).join(" · "),
-    creeLe:new Date().toISOString()};
-  var applyLocal=function(){
-    cat.placesRestantes=Number(cat.placesRestantes)-qte;
-    if(ev.plan&&seatKeys.length)ev.plan.siegesPris=((ev.plan.siegesPris)||[]).concat(seatKeys);
-    state.billets.push(billet);state.selectedSeats=[];state.selectedZone=null;
-    go("tickets");state.msg={type:"ok",text:t("reservedOk")};render();
-    notifyTicketEmail("confirmation",billet).then(function(result){
-      if(state.page==="tickets")emailFeedback(t("reservedOk"),result);});
+  var promoCode=e.target.codePromo?promoNorm(e.target.codePromo.value):"";
+  var doReserve=function(promo){
+    var unitPrice=promo?promoUnitPrice(promo,cat.prix):Number(cat.prix||0);
+    var seatKeys=seats.map(function(s){return s.key;});
+    var zoneNames=[];seats.forEach(function(s){
+      var z=ev.plan.zones.filter(function(x){return x.id===s.zoneId;})[0];
+      if(z&&zoneNames.indexOf(loc(z.nom))<0)zoneNames.push(loc(z.nom));});
+    var billet={id:"b-"+Date.now().toString(36)+Math.floor(Math.random()*999),
+      userId:state.user.id,titulaireNom:displayName(state.user),
+      organisateurId:ev.proprietaireId||"",evenementId:ev.id,evenementTitre:loc(ev.titre),exemple:!!ev.exemple,
+      categorie:loc(cat.nom),categorieId:cat.id,quantite:qte,numero:newNumero(),statut:"Réservé",
+      evenementDate:ev.date||"",evenementLieu:loc(ev.lieu),
+      zoneNom:zoneNames.join(", "),siegeIds:seatKeys,
+      siegeLabel:seats.map(function(s){return s.label;}).join(" · "),
+      prixUnitaire:Number(cat.prix||0),
+      prixFinal:Math.round(unitPrice*qte*100)/100,
+      codePromo:promo?promoCode:"",
+      reduction:Math.round((Number(cat.prix||0)-unitPrice)*qte*100)/100,
+      creeLe:new Date().toISOString()};
+    var billetData=function(){
+      var d=Object.assign({},billet);delete d.id;return d;};
+    var applyLocal=function(){
+      cat.placesRestantes=Number(cat.placesRestantes)-qte;
+      if(ev.plan&&seatKeys.length)ev.plan.siegesPris=((ev.plan.siegesPris)||[]).concat(seatKeys);
+      if(promo){
+        var localPromo=state.promos.filter(function(x){
+          return x.evenementId===ev.id&&promoNorm(x.code)===promoCode;})[0];
+        if(localPromo)localPromo.utilisations=Number(localPromo.utilisations||0)+1;
+        delete state.promoApplied[promoKey(ev.id,cat.id)];
+      }
+      state.billets.push(billet);state.selectedSeats=[];state.selectedZone=null;
+      markWaitlistReserved(billet);
+      go("tickets");state.msg={type:"ok",text:t("reservedOk")};render();
+      notifyTicketEmail("confirmation",billet).then(function(result){
+        if(state.page==="tickets")emailFeedback(t("reservedOk"),result);});
+    };
+    if(FIREBASE_READY&&db&&!ev.exemple){
+      var ref=db.collection("evenements").doc(ev.id);
+      var promoRef=promo?db.collection("codesPromo").doc(promoDocId(ev.id,promoCode)):null;
+      db.runTransaction(function(tx){
+        var reads=[tx.get(ref)];
+        if(promoRef)reads.push(tx.get(promoRef));
+        return Promise.all(reads).then(function(docs){
+          var doc=docs[0];
+          if(!doc.exists)throw new Error("places");
+          var data=doc.data(),cats=data.categories||[];
+          var idx=cats.findIndex(function(c){return c.id===catId;});
+          if(idx<0||Number(cats[idx].placesRestantes||0)<qte)throw new Error("places");
+          var plan=data.plan||null;
+          if(seatKeys.length){
+            var pris=(plan&&plan.siegesPris)||[];
+            if(seatKeys.some(function(k){return pris.indexOf(k)>=0;}))throw new Error("siege");
+            plan=Object.assign({},plan,{siegesPris:pris.concat(seatKeys)});
+          }
+          if(promoRef){
+            var promoDoc=docs[1];
+            var freshPromo=promoDoc.exists?promoDoc.data():null;
+            var err=promoCheck(freshPromo);
+            if(err)throw new Error("promo:"+err);
+            tx.update(promoRef,{utilisations:Number(freshPromo.utilisations||0)+1});
+          }
+          cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
+          tx.update(ref,plan?{categories:cats,plan:plan}:{categories:cats});
+          tx.set(db.collection("billets").doc(billet.id),billetData());
+        });
+      }).then(applyLocal).catch(function(err){
+        var promoErr=err&&String(err.message||"").indexOf("promo:")===0
+          ?String(err.message).slice(6):null;
+        state.msg={type:"bad",text:promoErr?t(promoErr)
+          :(err&&err.message==="places"?t("notEnough")
+          :(err&&err.message==="siege"?t("seatTakenErr"):t("errGeneric")))};
+        if(err&&err.message==="siege")state.selectedSeats=[];
+        loadEventsFirestore().then(function(){render();});});
+      return;
+    }
+    if(FIREBASE_READY&&db&&ev.exemple){
+      var writeBillet=function(){
+        db.collection("billets").doc(billet.id).set(billetData()).then(applyLocal)
+          .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});};
+      if(promo){
+        var exPromoRef=db.collection("codesPromo").doc(promoDocId(ev.id,promoCode));
+        db.runTransaction(function(tx){
+          return tx.get(exPromoRef).then(function(doc){
+            var fresh=doc.exists?doc.data():null;
+            var err=promoCheck(fresh);
+            if(err)throw new Error("promo:"+err);
+            tx.update(exPromoRef,{utilisations:Number(fresh.utilisations||0)+1});
+          });
+        }).then(writeBillet).catch(function(err){
+          var promoErr=err&&String(err.message||"").indexOf("promo:")===0
+            ?String(err.message).slice(6):null;
+          state.msg={type:"bad",text:promoErr?t(promoErr):t("errGeneric")};render();});
+      }else writeBillet();
+      return;
+    }
+    applyLocal();
   };
-  if(FIREBASE_READY&&db&&!ev.exemple){
-    var ref=db.collection("evenements").doc(ev.id);
-    db.runTransaction(function(tx){
-      return tx.get(ref).then(function(doc){
-        if(!doc.exists)throw new Error("places");
-        var data=doc.data(),cats=data.categories||[];
-        var idx=cats.findIndex(function(c){return c.id===catId;});
-        if(idx<0||Number(cats[idx].placesRestantes||0)<qte)throw new Error("places");
-        var plan=data.plan||null;
-        if(seatKeys.length){
-          var pris=(plan&&plan.siegesPris)||[];
-          if(seatKeys.some(function(k){return pris.indexOf(k)>=0;}))throw new Error("siege");
-          plan=Object.assign({},plan,{siegesPris:pris.concat(seatKeys)});
-        }
-        cats[idx].placesRestantes=Number(cats[idx].placesRestantes)-qte;
-        tx.update(ref,plan?{categories:cats,plan:plan}:{categories:cats});
-        tx.set(db.collection("billets").doc(billet.id),{
-          userId:billet.userId,titulaireNom:billet.titulaireNom,organisateurId:billet.organisateurId,
-          evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
-          exemple:billet.exemple,categorie:billet.categorie,categorieId:billet.categorieId,
-          quantite:billet.quantite,numero:billet.numero,statut:billet.statut,
-      evenementDate:billet.evenementDate,evenementLieu:billet.evenementLieu,
-          evenementDate:billet.evenementDate,evenementLieu:billet.evenementLieu,
-          zoneNom:billet.zoneNom,siegeIds:billet.siegeIds,siegeLabel:billet.siegeLabel,
-          creeLe:billet.creeLe});
-      });
-    }).then(applyLocal).catch(function(err){
-      state.msg={type:"bad",text:err&&err.message==="places"?t("notEnough")
-        :(err&&err.message==="siege"?t("seatTakenErr"):t("errGeneric"))};
-      if(err&&err.message==="siege")state.selectedSeats=[];
-      loadEventsFirestore().then(function(){render();});});
+  if(promoCode){
+    lookupPromo(ev.id,promoCode).then(function(promo){
+      var err=promoCheck(promo);
+      if(err){state.msg={type:"bad",text:t(err)};render();return;}
+      doReserve(promo);
+    }).catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
     return false;
   }
-  if(FIREBASE_READY&&db&&ev.exemple){
-    /* Événement d'exemple : billet étiqueté, aucun document événement à décompter. */
-    db.collection("billets").doc(billet.id).set({
-      userId:billet.userId,titulaireNom:billet.titulaireNom,organisateurId:billet.organisateurId,
-      evenementId:billet.evenementId,evenementTitre:billet.evenementTitre,
-      exemple:true,categorie:billet.categorie,categorieId:billet.categorieId,
-      quantite:billet.quantite,numero:billet.numero,statut:billet.statut,
-      zoneNom:billet.zoneNom,siegeIds:billet.siegeIds,siegeLabel:billet.siegeLabel,
-      creeLe:billet.creeLe}).then(applyLocal)
-      .catch(function(){state.msg={type:"bad",text:t("errGeneric")};render();});
-    return false;
-  }
-  applyLocal();
+  doReserve(null);
   return false;
 }
 function cancelTicket(id){
@@ -1711,7 +2598,15 @@ function cancelTicket(id){
       if(cat)cat.placesRestantes=Math.min(Number(cat.placesTotal||0),Number(cat.placesRestantes||0)+b.quantite);
       if(ev.plan&&(b.siegeIds||[]).length)
         ev.plan.siegesPris=((ev.plan.siegesPris)||[]).filter(function(k){return b.siegeIds.indexOf(k)<0;});}
+    if(b.codePromo){
+      var localPromo=state.promos.filter(function(x){
+        return x.evenementId===b.evenementId&&promoNorm(x.code)===promoNorm(b.codePromo);})[0];
+      if(localPromo)localPromo.utilisations=Math.max(0,Number(localPromo.utilisations||0)-1);
+      if(isRealDb())db.collection("codesPromo").doc(promoDocId(b.evenementId,b.codePromo))
+        .update({utilisations:firebase.firestore.FieldValue.increment(-1)}).catch(function(){});
+    }
     state.msg={type:"ok",text:t("cancelOk")};render();
+    notifyNextWaitlist(b,Number(b.quantite||1));
     notifyTicketEmail("annulation",b).then(function(result){
       if(state.page==="tickets")emailFeedback(t("cancelOk"),result);});
   };
@@ -1822,6 +2717,41 @@ function loadDataFirestore(uid){
   if(isAssoc(state.user))queries.push(db.collection("billets").where("organisateurId","==",uid).get());
   if(isAdmin(state.user)||can(state.user,"controle"))queries.push(db.collection("billets").get());
   queries.forEach(function(q){q.then(function(snap){mergeBillets(snap);render();}).catch(function(){});});
+  /* Codes promo gérables : tous pour l'admin, les siens pour une association.
+     Les participants ne listent jamais les codes (lecture unitaire du code connu). */
+  if(isAdmin(state.user)||isAssoc(state.user)){
+    var promoQuery=isAdmin(state.user)?db.collection("codesPromo").get()
+      :db.collection("codesPromo").where("organisateurId","==",uid).get();
+    promoQuery.then(function(snap){
+      state.promos=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      render();
+    }).catch(function(){});
+  }
+  /* Liste d'attente : mes inscriptions (privées) + ma file (positions). */
+  db.collection("listeAttente").where("userId","==",uid).get().then(function(snap){
+    state.waitlist=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    render();sendOwnWaitlistEmails();
+  }).catch(function(){});
+  var queueQueries=[db.collection("fileAttente").where("userId","==",uid).get()];
+  if(isAssoc(state.user)&&!isAdmin(state.user))
+    queueQueries.push(db.collection("fileAttente").where("organisateurId","==",uid).get());
+  if(isAdmin(state.user))queueQueries.push(db.collection("fileAttente").get());
+  Promise.all(queueQueries.map(function(q){return q.catch(function(){return null;});}))
+  .then(function(snaps){
+    var byId={};
+    snaps.forEach(function(snap){if(snap)snap.docs.forEach(function(d){
+      byId[d.id]=Object.assign({id:d.id},d.data());});});
+    state.waitlistQueue=Object.keys(byId).map(function(id){return byId[id];});
+    return loadWaitlistPositions();
+  }).then(function(){render();sendPendingWaitlistEmails();sendOwnWaitlistEmails();}).catch(function(){});
+  if(isAdmin(state.user)||isAssoc(state.user)){
+    var wlQuery=isAdmin(state.user)?db.collection("listeAttente").get()
+      :db.collection("listeAttente").where("organisateurId","==",uid).get();
+    wlQuery.then(function(snap){
+      state.waitlistOrg=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      render();sendPendingWaitlistEmails();
+    }).catch(function(){});
+  }
   if(isAdmin(state.user)){
     db.collection("users").get().then(function(snap){
       state.users=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
